@@ -11,7 +11,9 @@ import com.toprakeker.unstableweapons.core.Permissions;
 import com.toprakeker.unstableweapons.death.DeathHandler;
 import com.toprakeker.unstableweapons.rod.RodHandler;
 import com.toprakeker.unstableweapons.rod.RodMode;
+import com.toprakeker.unstableweapons.rod.Profiles;
 import com.toprakeker.unstableweapons.rod.RodModes;
+import com.toprakeker.unstableweapons.rod.UnstableRodMode;
 import com.toprakeker.unstableweapons.rod.VanillaRodMode;
 import com.toprakeker.unstableweapons.weapon.CombatListener;
 import com.toprakeker.unstableweapons.weapon.NukeWeapon;
@@ -37,6 +39,7 @@ public final class UnstableWeaponsPlugin extends JavaPlugin {
 
     private final WeaponRegistry weapons = new WeaponRegistry();
     private final Permissions permissions = new Permissions();
+    private final Profiles profiles = new Profiles();
     private ConfigFile configFile;
     private ArsenalState state;
     private RodModes rodModes;
@@ -67,6 +70,11 @@ public final class UnstableWeaponsPlugin extends JavaPlugin {
 
     public Permissions permissions() {
         return permissions;
+    }
+
+    /** Personal settings / presets per player (rods agent). */
+    public Profiles profiles() {
+        return profiles;
     }
 
     @Override
@@ -115,6 +123,7 @@ public final class UnstableWeaponsPlugin extends JavaPlugin {
 
     private void registerRodModes() {
         rodModes.register(new VanillaRodMode());
+        rodModes.register(new UnstableRodMode()); // default: many armed rods per player (rods agent)
     }
 
     private void registerWeapons() {

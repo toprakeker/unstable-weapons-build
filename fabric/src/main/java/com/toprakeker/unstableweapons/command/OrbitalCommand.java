@@ -85,8 +85,7 @@ public final class OrbitalCommand {
     public static void register(CommandDispatcher<ServerCommandSource> d) {
         LiteralArgumentBuilder<ServerCommandSource> root = CommandManager.literal("orbital");
         root.then(strike());
-        root.then(give());
-        root.then(link());
+        RodCommands.register(root); // give, link, rods, personal settings + presets, permissions trust (rods agent)
         root.then(settings());
         root.then(CommandManager.literal("wither").requires(OrbitalCommand::admin)
                 .then(CommandManager.literal("stop").executes(c -> {
@@ -142,40 +141,6 @@ public final class OrbitalCommand {
         return Math.max(1, r.spawned());
     }
 
-    // ---------------------------------------------------------------- give / link
-
-    private static LiteralArgumentBuilder<ServerCommandSource> give() {
-        return CommandManager.literal("give").requires(OrbitalCommand::admin)
-                .then(CommandManager.argument("targets", EntityArgumentType.players())
-                        .then(CommandManager.argument("weapon", StringArgumentType.word()).suggests(WEAPONS)
-                                .executes(c -> give(c, 1, ""))
-                                .then(CommandManager.argument("amount", IntegerArgumentType.integer(1, 64))
-                                        .executes(c -> give(c, IntegerArgumentType.getInteger(c, "amount"), ""))
-                                        .then(CommandManager.argument("overrides", StringArgumentType.greedyString())
-                                                .executes(c -> give(c, IntegerArgumentType.getInteger(c, "amount"),
-                                                        StringArgumentType.getString(c, "overrides")))))));
-    }
-
-    private static int give(CommandContext<ServerCommandSource> c, int amount, String overridesText)
-            throws CommandSyntaxException {
-        ServerCommandSource src = c.getSource();
-        Weapon w = mod().weapons().get(StringArgumentType.getString(c, "weapon"));
-        if (w == null) return Msg.fail(src, "Unknown weapon! Use one of: " + String.join(", ", mod().weapons().ids()));
-        Map<String, String> overrides = new LinkedHashMap<>();
-        String err = parseOverrides(w, overridesText, overrides);
-        if (err != null) return Msg.fail(src, err);
-        Collection<ServerPlayerEntity> targets = EntityArgumentType.getPlayers(c, "targets");
-        for (ServerPlayerEntity p : targets) {
-            for (int i = 0; i < amount; i++) {
-                ItemStack stack = ItemData.create(w, data -> ItemData.putOverrides(data, overrides));
-                com.toprakeker.unstableweapons.global.OwnerBinding.setOwner(stack, p); // orbitalOwnership
-                if (!p.getInventory().insertStack(stack)) p.dropItem(stack, false);
-            }
-        }
-        return Msg.ok(src, "Gave " + amount + " " + w.info().displayName() + " to " + targets.size() + " player(s)"
-                + (overrides.isEmpty() ? "" : " with " + overrides));
-    }
-
     /** "nuke.size=5 shots=3" checked against the weapon's system schema. @return error or null */
     public static String parseOverrides(Weapon w, String text, Map<String, String> out) {
         if (text == null || text.isBlank()) return null;
@@ -193,52 +158,6 @@ public final class OrbitalCommand {
             }
         }
         return null;
-    }
-
-    private static LiteralArgumentBuilder<ServerCommandSource> link() {
-        return CommandManager.literal("link").requires(OrbitalCommand::admin)
-                .then(CommandManager.literal("stasis")
-                        .executes(c -> linkStasis(c.getSource(), null))
-                        .then(CommandManager.argument("pos", BlockPosArgumentType.blockPos())
-                                .executes(c -> linkStasis(c.getSource(), BlockPosArgumentType.getBlockPos(c, "pos")))))
-                .then(CommandManager.argument("weapon", StringArgumentType.word()).suggests(WEAPONS)
-                        .executes(c -> link(c.getSource(), StringArgumentType.getString(c, "weapon"))));
-    }
-
-    private static int link(ServerCommandSource src, String weaponId) throws CommandSyntaxException {
-        ServerPlayerEntity p = src.getPlayerOrThrow();
-        Weapon w = mod().weapons().get(weaponId);
-        if (w == null) return Msg.fail(src, "Unknown weapon! Use one of: " + String.join(", ", mod().weapons().ids()));
-        ItemStack held = p.getMainHandStack();
-        Item base = switch (w.info().item()) {
-            case CROSSBOW -> Items.CROSSBOW;
-            case TOTEM -> Items.TOTEM_OF_UNDYING;
-            default -> Items.FISHING_ROD;
-        };
-        if (!held.isOf(base)) return Msg.fail(src, "Hold a " + Registries.ITEM.getId(base).getPath() + " in your main hand!");
-        ItemStack fresh = ItemData.create(w, d -> { });
-        ItemData.edit(held, d -> {
-            NbtCompound made = ItemData.read(fresh);
-            for (String k : made.getKeys()) d.put(k, made.get(k));
-        });
-        com.toprakeker.unstableweapons.global.OwnerBinding.setOwner(held, p); // orbitalOwnership
-        if (!held.contains(net.minecraft.component.DataComponentTypes.CUSTOM_NAME)) {
-            held.set(net.minecraft.component.DataComponentTypes.CUSTOM_NAME, Text.literal(w.info().displayName()));
-        }
-        return Msg.ok(src, "Linked the held item to " + w.id());
-    }
-
-    private static int linkStasis(ServerCommandSource src, BlockPos pos) throws CommandSyntaxException {
-        ServerPlayerEntity p = src.getPlayerOrThrow();
-        int r = link(src, "stasis");
-        if (r == 0) return 0;
-        BlockPos dest = pos != null ? pos : p.getBlockPos();
-        ItemData.edit(p.getStackInHand(Hand.MAIN_HAND), d -> {
-            d.putInt(ArsenalIds.ITEM_STASIS_X, dest.getX());
-            d.putInt(ArsenalIds.ITEM_STASIS_Y, dest.getY());
-            d.putInt(ArsenalIds.ITEM_STASIS_Z, dest.getZ());
-        });
-        return Msg.ok(src, "Stasis linked to " + dest.toShortString());
     }
 
     // ---------------------------------------------------------------- settings
@@ -260,7 +179,7 @@ public final class OrbitalCommand {
                     c -> mod().configFile().save());
             systems.then(sys);
         }
-        return CommandManager.literal("settings").requires(OrbitalCommand::admin).then(systems);
+        return CommandManager.literal("settings").requires(OrbitalCommand::user).then(systems);
     }
 
     // ---------------------------------------------------------------- crafting (TOS /craftr, /craftf)

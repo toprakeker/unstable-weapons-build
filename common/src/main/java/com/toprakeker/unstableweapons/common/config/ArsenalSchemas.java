@@ -25,7 +25,7 @@ public final class ArsenalSchemas {
     public static final String WITHER_CANNON = "withercannon";
 
     public static final SettingsSchema GLOBAL = new SettingsSchema("global")
-            .add(SettingKey.choice("rod", "vanilla", RodModeNames::ids,
+            .add(SettingKey.choice("rod", "unstable", RodModeNames::ids,
                     "rod behaviour: vanilla (one bobber per player) or a registered rod mode"))
             .add(SettingKey.decimal("rod.delay", 0.75, 0, 60,
                     "seconds between casting a cast-trigger rod (nuke, stab, wolf, stasis) and the strike"))

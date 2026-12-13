@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.weapon;
 
+import com.toprakeker.unstableweapons.common.pattern.StabBudget;
 import com.toprakeker.unstableweapons.common.pattern.StabQueue;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -22,6 +23,9 @@ public final class PatternRuntime {
 
     private static final List<Kick> KICKS = new ArrayList<>();
     private static final StabQueue STABS = new StabQueue();
+    private static final StabBudget BUDGET = new StabBudget();
+    private static int cap = 256, targetMs = 45;
+    private static long tickStart;
     private static boolean hooked;
 
     private PatternRuntime() {
@@ -30,6 +34,7 @@ public final class PatternRuntime {
     private static synchronized void hook() {
         if (hooked) return;
         hooked = true;
+        ServerTickEvents.START_SERVER_TICK.register(s -> tickStart = System.nanoTime());
         ServerTickEvents.END_SERVER_TICK.register(PatternRuntime::tick);
         ServerLifecycleEvents.SERVER_STOPPING.register(s -> clear());
     }
@@ -47,8 +52,12 @@ public final class PatternRuntime {
         KICKS.add(new Kick(tnt, fuse - (age - 1), velocity));
     }
 
-    public static StabQueue stabQueue() {
+    /** The stab queue; {@code maxPerTick} / {@code targetMs} (settings of the newest strike) bound its budget. */
+    public static StabQueue stabQueue(int maxPerTick, int targetMspt) {
         hook();
+        if (!STABS.busy()) BUDGET.reset();
+        cap = maxPerTick;
+        targetMs = targetMspt;
         return STABS;
     }
 
@@ -65,7 +74,10 @@ public final class PatternRuntime {
                 }
             }
         }
-        STABS.tick(server.getTicks());
+        if (STABS.busy()) {
+            double ms = tickStart == 0 ? 0 : (System.nanoTime() - tickStart) / 1e6;
+            STABS.tick(server.getTicks(), BUDGET.update(ms, targetMs, cap));
+        }
     }
 
     public static void clear() {

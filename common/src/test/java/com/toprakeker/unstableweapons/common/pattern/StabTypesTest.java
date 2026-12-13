@@ -183,8 +183,9 @@ class StabTypesTest {
         }
 
         @Override
-        public void spawn(int y) {
+        public int spawn(int y) {
             log.add(name + y);
+            return 4;
         }
 
         @Override
@@ -240,5 +241,49 @@ class StabTypesTest {
         q.add(5, new FakeColumn("a", 1, log), 100, false);
         assertEquals(0, q.tick(4));
         assertEquals(4, q.tick(5));
+    }
+
+    @Test
+    void queueTakesTheSmallerOfCapAndAdaptiveBudget() {
+        List<String> log = new ArrayList<>();
+        StabQueue q = new StabQueue();
+        q.add(0, new FakeColumn("a", 30, log), 100, false);
+        assertEquals(16, q.tick(0, 16));
+        assertEquals(100, q.tick(1, 0), "adaptive 0 = cap only");
+        assertTrue(q.busy());
+    }
+
+    @Test
+    void queueCountsOnlyTheTntReallySpawned() {
+        List<String> log = new ArrayList<>();
+        StabQueue q = new StabQueue();
+        q.add(0, new StabQueue.Column() {
+            public int[] levels() { return new int[] {5, 4, 3, 2, 1}; }
+            public int spawn(int y) { log.add("y" + y); return y % 2 == 0 ? 0 : 4; } // even levels already dug out
+            public int perBlock() { return 4; }
+        }, 8, false);
+        assertEquals(8, q.tick(0), "levels 5, 4 (gone), 3");
+        assertEquals(List.of("y5", "y4", "y3"), log);
+        assertEquals(4, q.tick(1));
+        assertFalse(q.busy());
+    }
+
+    @Test
+    void budgetFollowsTheTickTime() {
+        StabBudget b = new StabBudget();
+        assertEquals(StabBudget.START, b.current());
+        assertEquals(256, b.update(500, 0, 256), "target 0 = fixed cap");
+        int c = b.update(100, 40, 256); // twice as slow as wanted -> shrink in proportion
+        assertEquals((int) Math.floor(64 * 40 / 100.0), c);
+        for (int i = 0; i < 20; i++) c = b.update(500, 40, 256);
+        assertEquals(StabBudget.MIN, c, "never below MIN");
+        int prev = c;
+        c = b.update(10, 40, 256);
+        assertTrue(c > prev, "fast ticks grow it");
+        for (int i = 0; i < 200; i++) c = b.update(10, 40, 256);
+        assertEquals(256, c, "never above the cap");
+        assertEquals(4, new StabBudget().update(10, 40, 4), "a cap below MIN wins");
+        int steady = b.update(35, 40, 256);
+        assertEquals(256, steady, "between 80% and 100% of the target: unchanged");
     }
 }

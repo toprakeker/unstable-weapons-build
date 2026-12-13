@@ -73,6 +73,7 @@ public final class TntSpawner {
         private final int depth;
         private final String tag;
         private final List<String> extraTags;
+        private int[] snapshot;
 
         public Column(World world, int tx, int tz, StabColumn col, Set<String> roofBlocks, int depth, String tag,
                       List<String> extraTags) {
@@ -86,8 +87,18 @@ public final class TntSpawner {
             this.extraTags = extraTags;
         }
 
+        /** Walks the column now and keeps the result (see the Fabric twin). */
+        public Column snapshot() {
+            snapshot = walk();
+            return this;
+        }
+
         @Override
         public int[] levels() {
+            return snapshot != null ? snapshot : walk();
+        }
+
+        private int[] walk() {
             int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
             if (!world.isChunkLoaded(bx >> 4, bz >> 4)) return new int[0];
             int[] out = new int[16];
@@ -104,7 +115,9 @@ public final class TntSpawner {
         }
 
         @Override
-        public void spawn(int y) {
+        public int spawn(int y) {
+            int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
+            if (!world.isChunkLoaded(bx >> 4, bz >> 4) || world.getBlockAt(bx, y, bz).getType().isAir()) return 0;
             for (int i = 0; i < col.perBlock(); i++) {
                 // vanilla constructor velocity (the small hop) is kept: it lifts the blast under a standing player's feet
                 world.spawn(new Location(world, x, y, z), TNTPrimed.class, t -> {
@@ -113,6 +126,7 @@ public final class TntSpawner {
                     tag(t, extraTags);
                 });
             }
+            return col.perBlock();
         }
 
         @Override
@@ -121,9 +135,9 @@ public final class TntSpawner {
         }
 
         public int runNow() {
-            int[] levels = levels();
-            for (int y : levels) spawn(y);
-            return levels.length * col.perBlock();
+            int n = 0;
+            for (int y : levels()) n += spawn(y);
+            return n;
         }
     }
 }

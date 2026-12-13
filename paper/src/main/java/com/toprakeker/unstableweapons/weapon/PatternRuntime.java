@@ -2,7 +2,9 @@ package com.toprakeker.unstableweapons.weapon;
 
 import com.toprakeker.unstableweapons.UnstableWeaponsPlugin;
 import com.toprakeker.unstableweapons.common.pattern.OscPatternSettings;
+import com.toprakeker.unstableweapons.common.pattern.StabBudget;
 import com.toprakeker.unstableweapons.common.pattern.StabQueue;
+import com.destroystokyo.paper.event.server.ServerTickEndEvent;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -27,6 +29,9 @@ public final class PatternRuntime implements Listener {
 
     private static final List<Kick> KICKS = new ArrayList<>();
     private static final StabQueue STABS = new StabQueue();
+    private static final StabBudget BUDGET = new StabBudget();
+    private static int cap = 256, targetMs = 45;
+    private static double lastTickMs;
     private static boolean hooked;
 
     private PatternRuntime() {
@@ -50,8 +55,12 @@ public final class PatternRuntime implements Listener {
         KICKS.add(new Kick(tnt, fuse - (age - 1), velocity));
     }
 
-    public static StabQueue stabQueue() {
+    /** The stab queue; {@code maxPerTick} / {@code targetMs} (settings of the newest strike) bound its budget. */
+    public static StabQueue stabQueue(int maxPerTick, int targetMspt) {
         ensureStarted();
+        if (!STABS.busy()) BUDGET.reset();
+        cap = maxPerTick;
+        targetMs = targetMspt;
         return STABS;
     }
 
@@ -68,7 +77,12 @@ public final class PatternRuntime implements Listener {
                 }
             }
         }
-        STABS.tick(Bukkit.getCurrentTick());
+        if (STABS.busy()) STABS.tick(Bukkit.getCurrentTick(), BUDGET.update(lastTickMs, targetMs, cap));
+    }
+
+    @EventHandler
+    public void onTickEnd(ServerTickEndEvent e) {
+        lastTickMs = e.getTickDuration();
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

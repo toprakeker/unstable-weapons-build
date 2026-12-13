@@ -14,6 +14,7 @@ public final class OscPatternSettings {
     public static final String POWER = "explosion.power";
     public static final String DAMAGE = "explosion.damage";
     public static final String STAB_TNT_PER_TICK = "stab.maxTntPerTick";
+    public static final String STAB_TARGET_MSPT = "stab.targetMspt";
     public static final double VANILLA_POWER = 4.0;
     /** Command tags carrying a non-default power / damage multiplier on a nuke or stab TNT. */
     public static final String POWER_TAG_PREFIX = "uw_power=";
@@ -35,6 +36,8 @@ public final class OscPatternSettings {
         osc.add(SettingKey.integer(STAB_TNT_PER_TICK, 256, 0, 100_000,
                 "most stab TNT spawned per tick by multi-column stabs, server wide (0 = no cap); "
                         + "the default single-column stab is never split"));
+        osc.add(SettingKey.integer(STAB_TARGET_MSPT, 45, 0, 1000,
+                "multi-column stabs spawn fewer TNT per tick while a tick takes longer than this (ms; 0 = cap only)"));
     }
 
     /** Command tag for a non-default power, or null. */

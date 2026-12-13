@@ -67,6 +67,7 @@ public final class TntSpawner {
         private final int depth;
         private final String tag;
         private final List<String> extraTags;
+        private int[] snapshot;
 
         public Column(ServerWorld world, BlockPos target, StabColumn col, Set<String> roofBlocks, int depth, String tag,
                       List<String> extraTags) {
@@ -80,8 +81,22 @@ public final class TntSpawner {
             this.extraTags = extraTags;
         }
 
+        /**
+         * Walks the column now and keeps the result: a multi-column stab takes every column's levels when it fires,
+         * so its depth counts from the untouched surface (otherwise each column would dig {@code depth} levels below
+         * the holes of the columns before it).
+         */
+        public Column snapshot() {
+            snapshot = walk();
+            return this;
+        }
+
         @Override
         public int[] levels() {
+            return snapshot != null ? snapshot : walk();
+        }
+
+        private int[] walk() {
             int bx = MathHelper.floor(x), bz = MathHelper.floor(z);
             if (!world.isChunkLoaded(bx >> 4, bz >> 4)) return new int[0];
             BlockPos.Mutable pos = new BlockPos.Mutable(bx, 0, bz);
@@ -100,7 +115,9 @@ public final class TntSpawner {
         }
 
         @Override
-        public void spawn(int y) {
+        public int spawn(int y) {
+            BlockPos pos = BlockPos.ofFloored(x, y, z);
+            if (!world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4) || world.getBlockState(pos).isAir()) return 0;
             for (int i = 0; i < col.perBlock(); i++) {
                 TntEntity hop = new TntEntity(world, x, y, z, null);
                 hop.setFuse(0);
@@ -108,6 +125,7 @@ public final class TntSpawner {
                 for (String t : extraTags) hop.addCommandTag(t);
                 world.spawnEntity(hop);
             }
+            return col.perBlock();
         }
 
         @Override
@@ -117,9 +135,9 @@ public final class TntSpawner {
 
         /** Walks and spawns the whole column now. @return TNT spawned */
         public int runNow() {
-            int[] levels = levels();
-            for (int y : levels) spawn(y);
-            return levels.length * col.perBlock();
+            int n = 0;
+            for (int y : levels()) n += spawn(y);
+            return n;
         }
     }
 }

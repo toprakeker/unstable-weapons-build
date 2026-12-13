@@ -12,7 +12,9 @@ import com.toprakeker.unstableweapons.death.DeathHandler;
 import com.toprakeker.unstableweapons.debug.TraceRecorder;
 import com.toprakeker.unstableweapons.rod.RodHandler;
 import com.toprakeker.unstableweapons.rod.RodMode;
+import com.toprakeker.unstableweapons.rod.Profiles;
 import com.toprakeker.unstableweapons.rod.RodModes;
+import com.toprakeker.unstableweapons.rod.UnstableRodMode;
 import com.toprakeker.unstableweapons.rod.VanillaRodMode;
 import com.toprakeker.unstableweapons.weapon.NukeWeapon;
 import com.toprakeker.unstableweapons.weapon.RailgunWeapon;
@@ -48,6 +50,7 @@ public final class UnstableWeapons implements ModInitializer {
     private final Scheduler scheduler = new Scheduler();
     private final WeaponRegistry weapons = new WeaponRegistry();
     private final Permissions permissions = new Permissions();
+    private final Profiles profiles = new Profiles();
     private ConfigFile configFile;
     private RodModes rodModes;
 
@@ -79,6 +82,11 @@ public final class UnstableWeapons implements ModInitializer {
         return permissions;
     }
 
+    /** Personal settings / presets per player (rods agent). */
+    public Profiles profiles() {
+        return profiles;
+    }
+
     @Override
     public void onInitialize() {
         instance = this;
@@ -103,7 +111,10 @@ public final class UnstableWeapons implements ModInitializer {
             for (RodMode m : rodModes.all()) m.tick(server);
             StabBlastSim.endTick();
         });
-        ServerLifecycleEvents.SERVER_STARTED.register(server -> rodModes.all().forEach(m -> m.onServerStarted(server)));
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            profiles.clear();
+            rodModes.all().forEach(m -> m.onServerStarted(server));
+        });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             rodModes.all().forEach(m -> m.onServerStopping(server));
             scheduler.clear();
@@ -132,9 +143,10 @@ public final class UnstableWeapons implements ModInitializer {
                 rodModes.all().stream().map(RodMode::id).toList(), rodModes.current().id());
     }
 
-    /** Rod modes: vanilla first. The rods agent registers "unstable" here. */
+    /** Rod modes: vanilla first; "unstable" (default, many armed rods per player) by the rods agent. */
     private void registerRodModes() {
         rodModes.register(new VanillaRodMode());
+        rodModes.register(new UnstableRodMode());
     }
 
     /** Built-in weapons. New weapons: one register line here (plus a settings schema in common ArsenalSchemas). */

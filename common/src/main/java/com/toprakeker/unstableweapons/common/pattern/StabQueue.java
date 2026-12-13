@@ -19,11 +19,11 @@ public final class StabQueue {
 
     /** One column in a world. */
     public interface Column {
-        /** Walks the column now (top-down) and returns the block y levels that get TNT. */
+        /** The block y levels (top-down) that get TNT; walked when the column starts unless taken earlier. */
         int[] levels();
 
-        /** Spawns the TNT of one level. */
-        void spawn(int y);
+        /** Spawns the TNT of one level. @return TNT spawned (0 when the level is gone already) */
+        int spawn(int y);
 
         int perBlock();
     }
@@ -51,6 +51,11 @@ public final class StabQueue {
         entries.add(new Entry(dueTick, col, cap, atomic));
     }
 
+    /** True while columns wait or run. */
+    public boolean busy() {
+        return !entries.isEmpty();
+    }
+
     public int pending() {
         return entries.size();
     }
@@ -61,13 +66,24 @@ public final class StabQueue {
 
     /** Runs the columns due at {@code now} within the budget. @return TNT spawned */
     public int tick(long now) {
+        return tick(now, 0);
+    }
+
+    /**
+     * @param adaptive budget from {@link StabBudget} (0 = none); the smaller of it and the column's cap applies
+     * @return TNT spawned
+     */
+    public int tick(long now, int adaptive) {
         if (entries.isEmpty()) return 0;
         int spawned = 0;
         long budget = -1;
         for (Iterator<Entry> it = entries.iterator(); it.hasNext(); ) {
             Entry e = it.next();
             if (e.due > now) continue;
-            if (budget < 0) budget = e.cap <= 0 ? Long.MAX_VALUE : e.cap;
+            if (budget < 0) {
+                budget = e.cap <= 0 ? Long.MAX_VALUE : e.cap;
+                if (adaptive > 0) budget = Math.min(budget, adaptive);
+            }
             int per = Math.max(1, e.col.perBlock());
             if (e.levels == null) {
                 if (e.atomic && spawned > 0 && spawned >= budget) break;
@@ -76,15 +92,11 @@ public final class StabQueue {
             if (e.atomic) {
                 long need = (long) (e.levels.length - e.next) * per;
                 if (spawned > 0 && spawned + need > budget) break;
-                while (e.next < e.levels.length) {
-                    e.col.spawn(e.levels[e.next++]);
-                    spawned += per;
-                }
+                while (e.next < e.levels.length) spawned += e.col.spawn(e.levels[e.next++]);
             } else {
                 while (e.next < e.levels.length) {
                     if (spawned > 0 && spawned + per > budget) break;
-                    e.col.spawn(e.levels[e.next++]);
-                    spawned += per;
+                    spawned += e.col.spawn(e.levels[e.next++]);
                 }
             }
             if (e.next >= e.levels.length) {

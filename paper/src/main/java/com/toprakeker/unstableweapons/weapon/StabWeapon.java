@@ -55,13 +55,13 @@ public final class StabWeapon implements Weapon {
             now = new TntSpawner.Column(req.world(), req.x(), req.z(), cols.get(0), roof, p.depth(), ArsenalIds.STAB_TAG, tags).runNow();
         } else {
             // multi-column: one column every 2 ticks through the server-wide TNT-per-tick budget
-            StabQueue q = PatternRuntime.stabQueue();
+            StabQueue q = PatternRuntime.stabQueue(s.getInt(OscPatternSettings.STAB_TNT_PER_TICK),
+                    s.getInt(OscPatternSettings.STAB_TARGET_MSPT));
             long t = Bukkit.getCurrentTick();
-            int cap = s.getInt(OscPatternSettings.STAB_TNT_PER_TICK);
             for (StabColumn col : cols) {
                 // the queue runs at the start of a tick: +1 so column 0 does not wait a tick less than on Fabric
                 q.add(t + 1 + col.delayTicks(), new TntSpawner.Column(req.world(), req.x(), req.z(), col, roof, p.depth(),
-                        ArsenalIds.STAB_TAG, tags), cap, cols.size() == 1);
+                        ArsenalIds.STAB_TAG, tags).snapshot(), 0, cols.size() == 1);
             }
         }
         int columns = cols.size();
