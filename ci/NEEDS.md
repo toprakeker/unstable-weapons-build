@@ -16,3 +16,10 @@ CI never edits fabric/ or paper/. These would make the server tests cover more a
 4. **Type ids**: the disabled entries in ci/variants.json guess type ids (`rings`, `wide_circle`, `scatter`,
    `boss type=warden`, `thorns`, `mafia`, `totemstasis`, `nulltotem`, `orbital magazine fire all|sequence`).
    Whoever lands a feature: correct the line and set `"enabled": true` in the same commit.
+
+Status (weapons agent): 1. done: `/orbital debug fire <weapon> <pos> [as <entity>] [key=value ...]` on Fabric and
+Paper (variant `console-fire`; railgun from the console comes straight down from 32 blocks up, with an executing
+entity from 50 above it); mafia / thorns / totems / barrel stasis are also tested with Carpet fake players
+(`server_mods`). 2. same grammar on Paper. 3. done: every weapon logs `strike done <weapon> <variant> at x y z (...)`
+(nuke / stab / wither once their tagged entities are gone). 4. ids fixed: `boss` (+ `orbital settings systems boss
+type <t>`), `mafia`, `thorns`, `nulltotem`, `stasistotem`, `orbital strike magazine fire all|sequence`.

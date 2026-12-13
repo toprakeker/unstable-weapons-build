@@ -101,7 +101,7 @@ public final class ThornsMachines {
         double h = Math.sqrt(dx * dx + dz * dz);
         double px = h < 1e-3 ? 0 : dx / h * PULL, pz = h < 1e-3 ? 0 : dz / h * PULL;
         le.setVelocity(before.x + px, before.y + (h < 1e-3 ? 0 : 0.1), before.z + pz);
-        le.velocityModified = true;
+        le.velocityDirty = true; // send the new velocity (players)
     }
 
     /** Horizontal speed of the pull towards the user per thorns hit (blocks/tick). */

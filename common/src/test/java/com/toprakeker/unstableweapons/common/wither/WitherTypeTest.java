@@ -58,4 +58,24 @@ class WitherTypeTest {
         assertEquals(57 / Math.tan(Math.toRadians(55)), p.heightFor(57), 1e-9);
         assertEquals(94, p.intervalFor(57));
     }
+
+    @Test
+    void defaultNeverTouchesTheRngAndScatterOnlyJittersAzimuth() {
+        java.util.random.RandomGenerator boom = () -> { throw new AssertionError("default must not use the rng"); };
+        List<DomePath.Lane> a = Patterns.WITHERS.get("default").lanes(1200, 55, boom);
+        List<DomePath.Lane> b = Patterns.WITHERS.get("default").lanes(1200, 55, boom);
+        assertEquals(a, b, "every salvo identical");
+        for (int i = 0; i < a.size(); i++) {
+            assertEquals(Double.doubleToRawLongBits(a.get(i).x()), Double.doubleToRawLongBits(b.get(i).x()));
+            assertEquals(Double.doubleToRawLongBits(a.get(i).z()), Double.doubleToRawLongBits(b.get(i).z()));
+        }
+        WitherType scatter = Patterns.WITHERS.get("scatter");
+        assertEquals(scatter.lanes(1200, 55, new SplittableRandom(7)), scatter.lanes(1200, 55, new SplittableRandom(7)),
+                "scatter is random only through the rng it is given");
+        // same horizontal distance from the axis as the even lane (= same landing ring), only the azimuth moves
+        List<DomePath.Lane> s = scatter.lanes(1200, 55, new SplittableRandom(8));
+        for (int i = 0; i < a.size(); i++) {
+            assertEquals(Math.hypot(a.get(i).x(), a.get(i).z()), Math.hypot(s.get(i).x(), s.get(i).z()), 1e-12);
+        }
+    }
 }

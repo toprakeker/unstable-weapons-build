@@ -283,4 +283,23 @@ class NukeTypesTest {
         }
         return out;
     }
+
+    @Test
+    void oscExplosionSettingsAndTags() {
+        var osc = com.toprakeker.unstableweapons.common.config.ArsenalSchemas.SYSTEMS.get("osc").create();
+        assertEquals(4.0, osc.getDouble(OscPatternSettings.POWER));
+        assertEquals(1.0, osc.getDouble(OscPatternSettings.DAMAGE));
+        assertEquals(256, osc.getInt(OscPatternSettings.STAB_TNT_PER_TICK));
+        assertEquals(45, osc.getInt(OscPatternSettings.STAB_TARGET_MSPT));
+        assertNull(osc.set(OscPatternSettings.POWER, "8"));
+        assertNotNull(osc.set(OscPatternSettings.POWER, "-1"), "out of range");
+        assertNull(OscPatternSettings.powerTag(4.0), "vanilla power: no tag");
+        assertNull(OscPatternSettings.damageTag(1.0));
+        assertEquals("uw_power=8.0", OscPatternSettings.powerTag(8));
+        assertEquals("uw_dmg=3.0", OscPatternSettings.damageTag(3));
+        assertEquals(8f, OscPatternSettings.tagValue(java.util.Set.of("toa_nuke", "uw_power=8.0"),
+                OscPatternSettings.POWER_TAG_PREFIX, 4f));
+        assertEquals(4f, OscPatternSettings.tagValue(java.util.Set.of("toa_nuke"), OscPatternSettings.POWER_TAG_PREFIX, 4f));
+        assertEquals(1f, OscPatternSettings.tagValue(java.util.Set.of("uw_dmg=x"), OscPatternSettings.DAMAGE_TAG_PREFIX, 1f));
+    }
 }
