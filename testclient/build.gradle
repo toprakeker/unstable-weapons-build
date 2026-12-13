@@ -1,0 +1,44 @@
+// CI-only client driver for the video pipeline (ci/README.md). Never shipped.
+// `gradle runClient` starts a real Minecraft 1.21.11 client with Fabric Loader (offline dev account), joins the
+// local test server and plays the scenario in $UW_CI_DIR/scenario.json (see ScenarioDriver.java).
+plugins {
+    id 'fabric-loom' version '1.14.6'
+}
+
+version = '0.0.0'
+group = 'com.toprakeker.unstableweapons.ci'
+base { archivesName = 'unstableweapons-ci-driver' }
+
+repositories {
+    maven { url = 'https://maven.fabricmc.net/' }
+    mavenCentral()
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+}
+
+def ciDir = System.getenv('UW_CI_DIR') ?: ''
+def server = System.getenv('UW_CI_SERVER') ?: '127.0.0.1:25565'
+def user = System.getenv('UW_CI_USER') ?: 'CIBot'
+
+loom {
+    runs {
+        client {
+            runDir 'run'
+            vmArg "-Duw.ci.dir=${ciDir}"
+            vmArg '-Xmx3G'
+            programArgs '--username', user, '--width', '1280', '--height', '720',
+                    '--quickPlayMultiplayer', server
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach { it.options.release = 21 }
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}

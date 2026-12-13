@@ -1,0 +1,102 @@
+name: videos
+
+# Called by ci.yml. One job per weapon/variant (ci/variants.json): a real Fabric 1.21.11 client (Loom runClient,
+# offline account, CI driver mod in testclient/) under Xvfb with Mesa llvmpipe joins a local Fabric server with
+# the mod, plays the scene and is recorded with ffmpeg x11grab (ci/video.py). Artifacts: `video-<id>` (mp4 +
+# meta.json + thumbnail), `logs-video-<id>`, and `video-index` (index.md of the whole run).
+
+on:
+  workflow_call:
+    inputs:
+      matrix:
+        type: string
+        required: true
+      variants:
+        type: string
+        default: ci/variants.json
+
+jobs:
+  video:
+    name: video ${{ matrix.id }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: ${{ fromJSON(inputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xvfb, Mesa (llvmpipe), ffmpeg, fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xvfb xdotool ffmpeg libgl1-mesa-dri libglx-mesa0 \
+            mesa-utils fonts-dejavu-core >/dev/null
+          nproc; free -m
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+          cache-read-only: true
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/uw-ci
+          key: uw-server-jars-1.21.11-fabric-v1
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: jars
+          path: dist
+
+      - name: Record ${{ matrix.name }}
+        env:
+          LP_NUM_THREADS: '3'
+        run: python3 ci/video.py --id "${{ matrix.id }}" --jars dist --variants "${{ inputs.variants }}" --out ci-out/videos
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: video-${{ matrix.id }}
+          path: |
+            ci-out/videos/${{ matrix.id }}/video-${{ matrix.id }}.mp4
+            ci-out/videos/${{ matrix.id }}/meta.json
+            ci-out/videos/${{ matrix.id }}/thumb-2.png
+          if-no-files-found: ignore
+          compression-level: 0
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-video-${{ matrix.id }}
+          path: |
+            ci-out/videos/${{ matrix.id }}/*.log
+            ci-out/videos/${{ matrix.id }}/*.txt
+            ci-out/videos/${{ matrix.id }}/*.png
+            ci-out/videos/${{ matrix.id }}/scenario.json
+          if-no-files-found: ignore
+
+  index:
+    name: video index
+    needs: video
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: video-*
+          path: videos
+      - name: index.md
+        run: |
+          python3 ci/index.py videos index "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          cat index/index.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video-index
+          path: index/

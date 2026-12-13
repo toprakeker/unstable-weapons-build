@@ -1,0 +1,267 @@
+package com.toprakeker.unstableweapons.ci;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.option.Perspective;
+import net.minecraft.util.Hand;
+
+import java.io.IOException;
+import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+
+/**
+ * Plays one scripted scene for the CI weapon videos (ci/video.py writes the scenario, runs ffmpeg).
+ *
+ * <p>Reads {@code <uw.ci.dir>/scenario.json}: {@code {"steps": [ {"op": ...}, ... ]}}. Steps run in order on the
+ * client tick. Ops:
+ * <ul>
+ *   <li>{@code cmd value} – send a slash command as the player (no leading slash)</li>
+ *   <li>{@code wait ticks} – wait client ticks (they follow /tick rate)</li>
+ *   <li>{@code wait_ms ms} – wait real milliseconds</li>
+ *   <li>{@code wait_terrain timeout_ticks} – wait until chunk meshes are built (falls back to the timeout)</li>
+ *   <li>{@code look_at pos[x,y,z]} / {@code rotate yaw pitch}</li>
+ *   <li>{@code slot value} – select a hotbar slot</li>
+ *   <li>{@code use} – right click with the main hand (cast / reel / fire), {@code hold_use ticks} – hold right click</li>
+ *   <li>{@code fly value} – creative flight on/off, {@code hud value} – false = F1, {@code perspective first|back|front}</li>
+ *   <li>{@code mark value} – write a line to the status file; {@code sync value} – write it and wait for
+ *       {@code ack-<value>} from the orchestrator (used for record/stop)</li>
+ *   <li>{@code quit} – leave and close the game</li>
+ * </ul>
+ * Every step is logged with the prefix {@code [uw-ci]}.
+ */
+public final class ScenarioDriver implements ClientModInitializer {
+    private Path dir;
+    private JsonArray steps;
+    private int index;
+    private int waitTicks;
+    private long waitUntilMs;
+    private int holdTicks;
+    private String waitingAck;
+    private long ackDeadline;
+    private int worldTicks;
+    private boolean finished;
+    private float panFromYaw, panFromPitch, panToYaw, panToPitch;
+    private int panTotal, panDone;
+
+    @Override
+    public void onInitializeClient() {
+        String d = System.getProperty("uw.ci.dir", "");
+        if (d.isEmpty()) {
+            log("no -Duw.ci.dir, driver idle");
+            return;
+        }
+        dir = Path.of(d);
+        try {
+            JsonObject root = JsonParser.parseString(Files.readString(dir.resolve("scenario.json"))).getAsJsonObject();
+            steps = root.getAsJsonArray("steps");
+        } catch (Exception e) {
+            log("cannot read scenario: " + e);
+            status("error scenario " + e);
+            return;
+        }
+        log("scenario with " + steps.size() + " steps");
+        status("boot");
+        ClientTickEvents.END_CLIENT_TICK.register(this::tick);
+    }
+
+    private void tick(MinecraftClient client) {
+        if (finished) return;
+        ClientPlayerEntity player = client.player;
+        if (player == null || client.world == null) {
+            worldTicks = 0;
+            return;
+        }
+        if (worldTicks++ == 0) {
+            log("in world as " + player.getName().getString());
+            status("joined");
+        }
+        if (panDone < panTotal) {
+            panDone++;
+            double t = (double) panDone / panTotal;
+            t = t * t * (3 - 2 * t); // smoothstep
+            setRotation(player, (float) (panFromYaw + (panToYaw - panFromYaw) * t),
+                    (float) (panFromPitch + (panToPitch - panFromPitch) * t));
+        }
+        if (holdTicks > 0) {
+            client.options.useKey.setPressed(true);
+            if (--holdTicks == 0) {
+                client.options.useKey.setPressed(false);
+                if (client.interactionManager != null) client.interactionManager.stopUsingItem(player);
+                log("released use");
+            }
+            return;
+        }
+        if (waitTicks > 0) {
+            waitTicks--;
+            return;
+        }
+        if (waitUntilMs > 0) {
+            if (System.currentTimeMillis() < waitUntilMs) return;
+            waitUntilMs = 0;
+        }
+        if (waitingAck != null) {
+            if (Files.exists(dir.resolve("ack-" + waitingAck))) {
+                log("ack " + waitingAck);
+                waitingAck = null;
+            } else if (System.currentTimeMillis() > ackDeadline) {
+                log("no ack for " + waitingAck + ", giving up");
+                status("error no-ack " + waitingAck);
+                quit(client);
+                return;
+            } else {
+                return;
+            }
+        }
+        // run steps until one of them waits
+        while (index < steps.size() && waitTicks == 0 && waitUntilMs == 0 && waitingAck == null && holdTicks == 0
+                && !finished) {
+            JsonObject step = steps.get(index++).getAsJsonObject();
+            try {
+                run(client, player, step);
+            } catch (Exception e) {
+                log("step " + index + " failed: " + e);
+                status("error step " + index + " " + e);
+            }
+        }
+        if (index >= steps.size() && !finished && waitTicks == 0 && waitUntilMs == 0 && waitingAck == null
+                && holdTicks == 0) {
+            log("scenario finished");
+            status("done");
+            quit(client);
+        }
+    }
+
+    private void run(MinecraftClient client, ClientPlayerEntity player, JsonObject s) {
+        String op = s.get("op").getAsString();
+        log("step " + index + "/" + steps.size() + " " + s);
+        switch (op) {
+            case "cmd" -> {
+                String c = s.get("value").getAsString();
+                if (c.startsWith("/")) c = c.substring(1);
+                player.networkHandler.sendChatCommand(c);
+            }
+            case "wait" -> waitTicks = s.get("ticks").getAsInt();
+            case "wait_ms" -> waitUntilMs = System.currentTimeMillis() + s.get("ms").getAsLong();
+            case "wait_terrain" -> waitTerrain(client, s.has("timeout_ticks") ? s.get("timeout_ticks").getAsInt() : 200);
+            case "look_at" -> {
+                JsonArray p = s.getAsJsonArray("pos");
+                double dx = p.get(0).getAsDouble() - player.getX();
+                double dy = p.get(1).getAsDouble() - player.getEyeY();
+                double dz = p.get(2).getAsDouble() - player.getZ();
+                float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
+                float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+                int ticks = s.has("ticks") ? s.get("ticks").getAsInt() : 0;
+                if (ticks <= 0) {
+                    setRotation(player, yaw, pitch);
+                } else {
+                    // smooth pan over `ticks` client ticks (non-blocking: the next steps run meanwhile)
+                    panFromYaw = player.getYaw();
+                    panFromPitch = player.getPitch();
+                    float dyaw = yaw - panFromYaw;
+                    dyaw = (float) (dyaw - 360.0 * Math.floor((dyaw + 180.0) / 360.0));
+                    panToYaw = panFromYaw + dyaw;
+                    panToPitch = pitch;
+                    panTotal = ticks;
+                    panDone = 0;
+                }
+            }
+            case "rotate" -> setRotation(player, s.get("yaw").getAsFloat(), s.get("pitch").getAsFloat());
+            case "slot" -> player.getInventory().setSelectedSlot(s.get("value").getAsInt());
+            case "use" -> {
+                if (client.interactionManager == null) return;
+                var result = client.interactionManager.interactItem(player, Hand.MAIN_HAND);
+                if (result.isAccepted()) player.swingHand(Hand.MAIN_HAND);
+                log("use -> " + result + " holding " + player.getMainHandStack());
+            }
+            case "hold_use" -> {
+                if (client.interactionManager == null) return;
+                var result = client.interactionManager.interactItem(player, Hand.MAIN_HAND);
+                log("hold_use start -> " + result + " holding " + player.getMainHandStack());
+                client.options.useKey.setPressed(true);
+                holdTicks = s.get("ticks").getAsInt();
+            }
+            case "fly" -> {
+                player.getAbilities().flying = s.get("value").getAsBoolean();
+                player.sendAbilitiesUpdate();
+            }
+            case "hud" -> client.options.hudHidden = !s.get("value").getAsBoolean();
+            case "perspective" -> client.options.setPerspective(switch (s.get("value").getAsString()) {
+                case "back" -> Perspective.THIRD_PERSON_BACK;
+                case "front" -> Perspective.THIRD_PERSON_FRONT;
+                default -> Perspective.FIRST_PERSON;
+            });
+            case "mark" -> status(s.get("value").getAsString());
+            case "sync" -> {
+                waitingAck = s.get("value").getAsString();
+                ackDeadline = System.currentTimeMillis() + (s.has("timeout_ms") ? s.get("timeout_ms").getAsLong() : 60000);
+                status("sync " + waitingAck);
+            }
+            case "quit" -> {
+                status("done");
+                quit(client);
+            }
+            default -> log("unknown op " + op);
+        }
+    }
+
+    private static void setRotation(ClientPlayerEntity player, float yaw, float pitch) {
+        player.setYaw(yaw);
+        player.setPitch(pitch);
+        player.setHeadYaw(yaw);
+        player.setBodyYaw(yaw);
+    }
+
+    /** Chunk meshes done? Looked up by name so a mapping rename only costs the timeout, not the build. */
+    private void waitTerrain(MinecraftClient client, int timeout) {
+        Boolean done = null;
+        for (String name : new String[] {"isTerrainRenderComplete", "isRenderingReady"}) {
+            try {
+                Method m = client.worldRenderer.getClass().getMethod(name);
+                done = (Boolean) m.invoke(client.worldRenderer);
+                break;
+            } catch (ReflectiveOperationException | ClassCastException ignored) {
+                // try the next name
+            }
+        }
+        if (done == null) {
+            log("terrain check unavailable, waiting " + timeout + " ticks");
+            waitTicks = timeout;
+        } else if (!done && timeout > 0) {
+            // re-run this step next tick with a smaller budget
+            JsonObject again = new JsonObject();
+            again.addProperty("op", "wait_terrain");
+            again.addProperty("timeout_ticks", timeout - 1);
+            steps.set(--index, again);
+            waitTicks = 1;
+        } else {
+            log("terrain " + (done ? "ready" : "still building, timeout"));
+        }
+    }
+
+    private void quit(MinecraftClient client) {
+        finished = true;
+        client.options.useKey.setPressed(false);
+        client.execute(client::scheduleStop);
+    }
+
+    private void status(String line) {
+        try {
+            Files.writeString(dir.resolve("status"), System.currentTimeMillis() + " " + line + "\n",
+                    StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (IOException e) {
+            log("status write failed: " + e);
+        }
+    }
+
+    private static void log(String msg) {
+        System.out.println("[uw-ci] " + msg);
+    }
+}

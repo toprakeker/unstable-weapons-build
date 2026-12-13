@@ -1,0 +1,85 @@
+name: ci
+
+# Unstable Weapons CI. Runs only in the public build mirror (toprakeker/unstable-weapons-build), where every
+# commit is one sanitized snapshot "sync <source sha>" (tools/sync-build-mirror.sh); in the private source repo
+# every job is skipped, so it costs no minutes there.
+#   plan          validate ci/variants.json, make the matrices
+#   build         Fabric + Paper jars (Java 21), unit tests, CI client driver compile      (build.yml)
+#   server-tests  Fabric + Paper 1.21.11 servers, every weapon fired by command, asserts    (server-tests.yml)
+#   videos        one mp4 per weapon/variant, real Fabric client under Xvfb + llvmpipe      (videos.yml)
+# Manual run: gh workflow run ci -R toprakeker/unstable-weapons-build -f only=nuke-default,stab-default
+# No secrets are used.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Variant ids to run, comma separated (empty = all enabled)"
+        type: string
+        default: ""
+      videos:
+        description: "Record videos"
+        type: boolean
+        default: true
+      server_tests:
+        description: "Run server fire tests"
+        type: boolean
+        default: true
+      variants:
+        description: "Variants file"
+        type: string
+        default: ci/variants.json
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ci-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+jobs:
+  plan:
+    if: github.repository == 'toprakeker/unstable-weapons-build'
+    runs-on: ubuntu-latest
+    outputs:
+      videos: ${{ steps.plan.outputs.videos }}
+      server: ${{ steps.plan.outputs.server }}
+      jars: ${{ steps.plan.outputs.jars }}
+      video_count: ${{ steps.plan.outputs.video_count }}
+      server_count: ${{ steps.plan.outputs.server_count }}
+      variants: ${{ steps.plan.outputs.variants }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        env:
+          ONLY: ${{ inputs.only }}
+          VARIANTS: ${{ inputs.variants || 'ci/variants.json' }}
+        run: |
+          python3 ci/plan.py --only "$ONLY" --variants "$VARIANTS" --list
+          python3 ci/plan.py --only "$ONLY" --variants "$VARIANTS"
+          echo "variants=$VARIANTS" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    uses: ./.github/workflows/build.yml
+    with:
+      jars: ${{ needs.plan.outputs.jars }}
+
+  server-tests:
+    needs: [plan, build]
+    if: (github.event_name == 'push' || inputs.server_tests) && needs.plan.outputs.server_count != '0'
+    uses: ./.github/workflows/server-tests.yml
+    with:
+      matrix: ${{ needs.plan.outputs.server }}
+      variants: ${{ needs.plan.outputs.variants }}
+
+  videos:
+    needs: [plan, build]
+    if: (github.event_name == 'push' || inputs.videos) && needs.plan.outputs.video_count != '0'
+    uses: ./.github/workflows/videos.yml
+    with:
+      matrix: ${{ needs.plan.outputs.videos }}
+      variants: ${{ needs.plan.outputs.variants }}

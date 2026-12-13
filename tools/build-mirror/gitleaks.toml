@@ -1,0 +1,5 @@
+# gitleaks config for the build mirror scan (tools/sync-build-mirror.sh): the default rules.
+title = "unstable-weapons-build mirror"
+
+[extend]
+useDefault = true

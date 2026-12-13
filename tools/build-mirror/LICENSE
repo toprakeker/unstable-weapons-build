@@ -1,0 +1,10 @@
+Copyright (c) 2026 Toprak Eker. All rights reserved.
+
+This repository is a build mirror. The source is visible only so that continuous integration can build and
+test it; no permission is granted to use, copy, modify, distribute or publish it, in whole or in part, or any
+file built from it, without the author's prior written permission.
+
+Released builds of Unstable Weapons are licensed separately with each release.
+
+Third-party components are not part of this repository: Minecraft, Fabric Loader, Fabric API, Paper and the
+Gradle/Maven dependencies are downloaded at build time under their own licences.

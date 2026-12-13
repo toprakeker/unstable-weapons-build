@@ -1,0 +1,84 @@
+{
+  "comment": "Stand-in profile: the released Tovek Orbital Strike 1.0.3 + Orbital Wither Cannon 1.0.8 jars (release 'standin-jars' on the mirror). Used to prove the pipeline before the Unstable Weapons build existed. Format: ci/README.md.",
+  "jars": "standin",
+  "defaults": {
+    "slowdown": 4,
+    "pre_ticks": 40,
+    "effect_ticks": 300,
+    "camera": {"mode": "oblique", "distance": 70, "height": 50, "azimuth": 225, "look_dy": 10},
+    "perspective": "first",
+    "player_setup": ["clear @s", "gamemode creative @s", "effect give @s minecraft:night_vision infinite 0 true"]
+  },
+  "variants": [
+    {
+      "id": "nuke-default", "weapon": "Nuke", "variant": "default",
+      "give": ["givef nuke 1"], "fire": "rod_cast",
+      "camera": {"distance": 75, "height": 55, "look_dy": 20},
+      "effect_ticks": 320,
+      "server_test": {
+        "platforms": ["fabric", "paper"],
+        "run": ["orbitalstrike nuke {x} {y} {z}"],
+        "expect": [
+          {"run": "execute positioned {x} {y} {z} if entity @e[type=minecraft:tnt,distance=..120]", "min": 100, "within_s": 15},
+          {"run": "execute if block {x} {y} {z} minecraft:air", "within_s": 40}
+        ]
+      }
+    },
+    {
+      "id": "stab-default", "weapon": "Stab", "variant": "default",
+      "give": ["givef stab 1"], "fire": "rod_cast",
+      "camera": {"distance": 30, "height": 28, "look_dy": -6},
+      "effect_ticks": 300,
+      "server_test": {
+        "platforms": ["fabric", "paper"],
+        "run": ["orbitalstrike stab {x} {y} {z}"],
+        "expect": [
+          {"run": "execute if block {x} {y-3} {z} minecraft:air", "within_s": 30}
+        ]
+      }
+    },
+    {
+      "id": "wolf-default", "weapon": "Wolf Cannon", "variant": "default",
+      "give": ["givef wolf 1"], "fire": "rod_cast",
+      "camera": {"mode": "player", "offset": [0, 1, 0], "look_at_offset": [0, 0, 12]},
+      "perspective": "back", "effect_ticks": 300
+    },
+    {
+      "id": "railgun-default", "weapon": "Railgun", "variant": "straight",
+      "setup": [
+        "fill {x-6} {y+1} {z+40} {x+6} {y+12} {z+40} minecraft:white_wool",
+        "fill {x-6} {y+1} {z+39} {x+6} {y+1} {z+39} minecraft:red_wool",
+        "summon minecraft:armor_stand {x-2} {y+1} {z+30}",
+        "summon minecraft:armor_stand {x} {y+1} {z+30}",
+        "summon minecraft:armor_stand {x+2} {y+1} {z+30}"
+      ],
+      "give": ["givef railgun straight 1"], "fire": "use",
+      "camera": {"mode": "player", "offset": [0, 1, 0], "look_at_offset": [0, 5, 40]},
+      "perspective": "back", "effect_ticks": 300
+    },
+    {
+      "id": "stasis-default", "weapon": "Stasis Rod", "variant": "crosshair",
+      "setup": [
+        "fill {x+30} {y+1} {z+30} {x+30} {y+10} {z+30} minecraft:gold_block",
+        "fill {x+29} {y+11} {z+29} {x+31} {y+11} {z+31} minecraft:glass"
+      ],
+      "give": ["givef stasis 1 crosshair crosshair crosshair"], "fire": "rod_cast",
+      "camera": {"mode": "player", "offset": [0, 1, 0], "look_at_offset": [30, 11, 30]},
+      "perspective": "back", "effect_ticks": 300
+    },
+    {
+      "id": "withercannon-default", "weapon": "Wither Cannon", "variant": "default",
+      "give": ["withercannon give {player} 1"], "fire": "rod_cast_reel", "reel_after_ticks": 10,
+      "camera": {"distance": 120, "height": 85, "look_dy": 15},
+      "slowdown": 8, "effect_ticks": 460,
+      "server_test": {
+        "platforms": ["fabric", "paper"],
+        "run": ["withercannon fire {x} {y} {z} 20 2"],
+        "expect": [
+          {"run": "execute positioned {x} {y} {z} if entity @e[type=minecraft:wither_skull,distance=..200]", "min": 50, "within_s": 20},
+          {"run": "execute if block {x} {y} {z} minecraft:air", "within_s": 60}
+        ]
+      }
+    }
+  ]
+}

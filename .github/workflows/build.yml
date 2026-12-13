@@ -1,0 +1,92 @@
+name: build
+
+# Called by ci.yml. Builds the Fabric mod (fabric/, includes common/ and its unit tests) and the Paper plugin
+# (paper/) with Java 21, or, for jars=standin, fetches the stand-in jars (release `standin-jars` of the mirror,
+# sha256-checked against ci/standin/jars.sha256). Also compiles the CI client driver (testclient/) and
+# downloads the Minecraft client assets once so the video jobs start from a warm Gradle cache.
+# Artifacts: `jars` (dist/fabric/*.jar, dist/paper/*.jar), `unit-test-reports`.
+
+on:
+  workflow_call:
+    inputs:
+      jars:
+        type: string
+        default: build
+
+jobs:
+  build:
+    name: jars + unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+
+      - name: Fabric mod (build + unit tests)
+        if: inputs.jars == 'build'
+        working-directory: fabric
+        run: gradle build --no-daemon --stacktrace --console=plain
+
+      - name: Paper plugin (build + unit tests)
+        if: inputs.jars == 'build' && hashFiles('paper/build.gradle', 'paper/build.gradle.kts') != ''
+        working-directory: paper
+        run: gradle build --no-daemon --stacktrace --console=plain
+
+      - name: Collect jars
+        if: inputs.jars == 'build'
+        run: |
+          set -euo pipefail
+          mkdir -p dist/fabric dist/paper
+          for j in fabric/build/libs/*.jar; do
+            case "$j" in *-sources.jar|*-dev.jar|*-javadoc.jar) continue ;; esac
+            cp "$j" dist/fabric/
+          done
+          if [ -d paper/build/libs ]; then
+            for j in paper/build/libs/*.jar; do
+              case "$j" in *-sources.jar|*-javadoc.jar|*-dev.jar) continue ;; esac
+              cp "$j" dist/paper/
+            done
+          fi
+          ls -la dist/*
+          for j in dist/fabric/*.jar; do unzip -p "$j" fabric.mod.json | jq -e '.id' ; done
+
+      - name: Stand-in jars (released Tovek Orbital Strike + Orbital Wither Cannon)
+        if: inputs.jars == 'standin'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist/raw dist/fabric dist/paper
+          gh release download standin-jars -R "$GITHUB_REPOSITORY" -D dist/raw
+          (cd dist/raw && sha256sum -c ../../ci/standin/jars.sha256)
+          mv dist/raw/*Fabric-1.21.11-*.jar dist/fabric/
+          mv dist/raw/*Paper-*.jar dist/paper/
+          rm -rf dist/raw
+          ls -la dist/*
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jars
+          path: dist/
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unit-test-reports
+          path: |
+            fabric/build/reports/tests/
+            paper/build/reports/tests/
+          if-no-files-found: ignore
+
+      - name: CI client driver (compile) + Minecraft client assets
+        working-directory: testclient
+        run: gradle build downloadAssets --no-daemon --console=plain

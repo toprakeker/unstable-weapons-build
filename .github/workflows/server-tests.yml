@@ -1,0 +1,51 @@
+name: server-tests
+
+# Called by ci.yml. One job per platform x group of variants: a fresh Fabric (with Fabric API) or Paper
+# 1.21.11 server with the jar, every variant fired by command at its own spot of a flat world, expectations from
+# ci/variants.json (entity counts, blocks changed) and zero exceptions in latest.log (ci/server_test.py).
+
+on:
+  workflow_call:
+    inputs:
+      matrix:
+        type: string
+        required: true
+      variants:
+        type: string
+        default: ci/variants.json
+
+jobs:
+  server:
+    name: ${{ matrix.platform }} ${{ matrix.group }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(inputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/uw-ci
+          key: uw-server-jars-1.21.11-${{ matrix.platform }}-v1
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: jars
+          path: dist
+
+      - name: Fire tests
+        run: python3 ci/server_test.py --platform "${{ matrix.platform }}" --ids "${{ matrix.ids }}" --jars dist --variants "${{ inputs.variants }}" --out "ci-out/server"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: server-${{ matrix.platform }}-${{ matrix.group }}
+          path: ci-out/server/
+          if-no-files-found: ignore
