@@ -79,17 +79,17 @@ commit as the feature. Run `python3 ci/plan.py --list` to validate. Fields (defa
 | `player_setup` | commands the player runs first (default: clear, creative, night vision) |
 | `give` | commands that put the weapon in hotbar slot 0 (`orbital give {player} ...`) |
 | `fire` | `rod_cast` (one right click), `rod_cast_reel` (cast, wait `reel_after_ticks`, reel), `use` (one click, crossbow), `hold_use` (hold `hold_ticks`, then click), `command` (`fire_commands` list), `steps` (`fire_steps`: raw driver steps, see below) |
-| `camera` | `mode: oblique` (default; `distance`, `height`, `azimuth` degrees, `look_dy` = frame centre above target) or `mode: player` (stand at target+`offset`, look at target+`look_at_offset`) |
+| `camera` | `mode: oblique` (default; `distance`, `height`, `azimuth` degrees, `look_dy` = frame centre above target; `fov`), `mode: fixed` (`pos`, `look` offsets from the target) or `mode: player` (the view is the player's: stand at target+`offset`, look at target+`look_at_offset`) |
 | `player` | for `oblique`/`fixed`: where the shooter stands (`offset` from the target, or `distance` + `azimuth_shift` from the camera line) and what it aims at (`aim`, a block offset; the ray hits that block's top face) |
 | `perspective` | `player` mode only: `first`, `back` (third person, shows the player), `front` |
-
-Camera choice: `oblique`/`fixed` render from an invisible `item_display` named `uw_cam` (cinematic, steady), but
-vanilla never draws the local player unless the camera is on it, so the shooter is invisible there. Use
-`mode: player` + `perspective: back` when the player is the effect (wolves around the player, stasis teleport).
 | `pre_ticks`, `effect_ticks` | game ticks recorded before firing / after firing (clip = sum / 20 s, 10-60 s) |
 | `slowdown` | the scene runs at `/tick rate 20/slowdown` and the video is sped back up, so software rendering keeps up; 4 is normal, 8 for thousands of entities |
 | `caption` | optional second caption line |
 | `server_test` | `platforms` (default fabric+paper), `setup`, `run` (fire commands), `expect` list of `execute if ...` tests polled until `min` (default 1) within `within_s` |
+
+Camera choice: `oblique`/`fixed` render from an invisible `item_display` named `uw_cam` (cinematic, steady), but
+vanilla never draws the local player unless the camera is on it, so the shooter is invisible there. Use
+`mode: player` + `perspective: back` when the player is the effect (wolves around the player, stasis teleport).
 
 Placeholders: `{x} {y} {z}` = target block (videos: 0 56 0, top of the flat world; server tests: one spot per
 variant), offsets like `{x+5}` / `{y-3}`, `{player}` = the CI player `CIBot` (op, offline account).
