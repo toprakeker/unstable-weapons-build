@@ -1,0 +1,118 @@
+# CI, server fire tests and weapon videos
+
+CI runs in GitHub Actions of the **public build mirror** `toprakeker/unstable-weapons-build`. The private source
+repo `toprakeker/UnstableWeapons` never runs jobs (every job is guarded by
+`github.repository == 'toprakeker/unstable-weapons-build'`). The mirror gets one sanitized commit per sync.
+
+```
+push private master -> tools/sync-build-mirror.sh -> mirror commit "sync <private sha>" -> workflow `ci`
+   plan          ci/plan.py: validates ci/variants.json, makes the matrices
+   build         build.yml: fabric/ (+ common/ unit tests) and paper/ with Java 21, artifact `jars`
+   server-tests  server-tests.yml: Fabric + Paper 1.21.11 servers, every weapon fired, asserts (ci/server_test.py)
+   videos        videos.yml: one job per variant, real Fabric client, mp4 per variant (ci/video.py) + `video-index`
+```
+
+## Sync (every time you want CI)
+
+```
+git push origin master
+tools/sync-build-mirror.sh            # snapshot origin/master, scan, one commit, push -> CI starts
+gh run list -R toprakeker/unstable-weapons-build -L 3
+```
+
+The snapshot comes from `git archive` (only committed files). Only paths in `tools/build-mirror/filter.rules`
+reach the mirror (fabric/, paper/, common/, ci/, testclient/, tools/build-mirror/; the workflows are copied from
+`.github/workflows` by `gen-workflow.py`). The scan (gitleaks + greps for LAN addresses, host names, home paths,
+tokens, images/binaries, PLAN.md/reference/) aborts the sync before anything is committed. New top-level paths
+CI needs must be added to `filter.rules`. Never use `secrets.` in a workflow (the generator refuses).
+
+## Trigger a run by hand
+
+```
+gh workflow run ci -R toprakeker/unstable-weapons-build                       # everything
+gh workflow run ci -R toprakeker/unstable-weapons-build -f only=nuke-rings,stab-star   # just these variants
+gh workflow run ci -R toprakeker/unstable-weapons-build -f server_tests=false            # videos only
+gh workflow run ci -R toprakeker/unstable-weapons-build -f videos=false                  # tests only
+```
+
+## Fetch videos
+
+```
+RUN=$(gh run list -R toprakeker/unstable-weapons-build -w ci -s success -L 1 --json databaseId -q '.[0].databaseId')
+gh run download $RUN -R toprakeker/unstable-weapons-build -n video-index -D ci-out/$RUN/index   # index.md
+gh run download $RUN -R toprakeker/unstable-weapons-build -n video-nuke-default -D ci-out/$RUN/nuke-default
+gh run download $RUN -R toprakeker/unstable-weapons-build -p 'video-*' -D ci-out/$RUN                # all
+```
+
+Each `video-<id>` artifact holds `video-<id>.mp4` (1280x720, 30 fps, H.264 CRF 23, caption "Unstable Weapons |
+weapon - variant"), `meta.json` and a thumbnail. `logs-video-<id>` has the server/client logs, the scenario and
+three thumbnails. Artifacts are kept 90 days. `ci-out/` is gitignored.
+
+## Add a weapon or variant (one line in ci/variants.json)
+
+```json
+{"id": "nuke-rings", "weapon": "Nuke", "variant": "rings",
+ "give": ["orbital give {player} nuke 1 nuke.type=rings"],
+ "camera": {"distance": 75, "height": 60, "look_dy": 20}, "effect_ticks": 320,
+ "server_test": {"run": ["orbital strike {x} {y} {z} nuke"],
+                 "expect": [{"run": "execute if block {x} {y} {z} minecraft:air", "within_s": 40}]}}
+```
+
+Planned entries are already in the file with `"enabled": false`: set `true` (and fix ids/commands) in the same
+commit as the feature. Run `python3 ci/plan.py --list` to validate. Fields (defaults at the top of the file):
+
+| Field | Meaning |
+|---|---|
+| `id` | unique, `[a-z0-9-]`, `<weapon>-<variant>`; artifact = `video-<id>` |
+| `weapon`, `variant` | caption text |
+| `enabled` | `false` = skipped everywhere |
+| `video` | `false` = server test only |
+| `setup` | console commands before the client joins (blocks, mobs, settings) |
+| `player_setup` | commands the player runs first (default: clear, creative, night vision) |
+| `give` | commands that put the weapon in hotbar slot 0 (`orbital give {player} ...`) |
+| `fire` | `rod_cast` (one right click), `rod_cast_reel` (cast, wait `reel_after_ticks`, reel), `use` (one click, crossbow), `hold_use` (hold `hold_ticks`, then click), `command` (`fire_commands` list), `steps` (`fire_steps`: raw driver steps, see below) |
+| `camera` | `mode: oblique` (default; `distance`, `height`, `azimuth` degrees, `look_dy` = frame centre above target) or `mode: player` (stand at target+`offset`, look at target+`look_at_offset`) |
+| `perspective` | `first`, `back` (third person, shows the player), `front` |
+| `pre_ticks`, `effect_ticks` | game ticks recorded before firing / after firing (clip = sum / 20 s, 10-60 s) |
+| `slowdown` | the scene runs at `/tick rate 20/slowdown` and the video is sped back up, so software rendering keeps up; 4 is normal, 8 for thousands of entities |
+| `caption` | optional second caption line |
+| `server_test` | `platforms` (default fabric+paper), `setup`, `run` (fire commands), `expect` list of `execute if ...` tests polled until `min` (default 1) within `within_s` |
+
+Placeholders: `{x} {y} {z}` = target block (videos: 0 56 0, top of the flat world; server tests: one spot per
+variant), offsets like `{x+5}` / `{y-3}`, `{player}` = the CI player `CIBot` (op, offline account).
+
+Driver steps (`fire_steps`, also what ci/video.py generates): `{"op": "cmd", "value": "..."}`,
+`{"op": "wait", "ticks": N}`, `{"op": "wait_ms", "ms": N}`, `{"op": "look_at", "pos": [x, y, z], "ticks": N}`,
+`{"op": "rotate", "yaw": a, "pitch": b}`, `{"op": "slot", "value": n}`, `{"op": "use"}`,
+`{"op": "hold_use", "ticks": N}`, `{"op": "fly", "value": true}`, `{"op": "perspective", "value": "back"}`.
+Placeholders work inside them too.
+
+## How a video is made (ci/video.py)
+
+1. Fresh Fabric 1.21.11 server (Fabric API + the mod jar) with a flat world (bedrock, 116 stone, 3 dirt, grass:
+   top at y=56), daytime, clear weather, peaceful, no drops, `entity-broadcast-range-percentage=500`.
+2. Xvfb `:99` 1280x720, Mesa llvmpipe. `gradle runClient` in `testclient/` starts a real client (Fabric Loader,
+   offline name CIBot) that joins `127.0.0.1` (`--quickPlayMultiplayer`). `options.txt`: render distance 10,
+   no clouds, fast graphics, sound off, entity distance 500 %.
+3. The driver mod `testclient/` (`ScenarioDriver`) plays `scenario.json`: setup commands, teleport to the camera,
+   wait for terrain, give the weapon, hide the HUD, `/tick rate 20/slowdown`, `sync record` (ffmpeg x11grab
+   starts), fire with a real right click (`interactItem`, the same path as the mouse), wait, `sync stop`.
+4. ffmpeg re-encodes: speed restored (`setpts=PTS/slowdown`), 30 fps, caption, CRF 23. The job fails if the
+   driver did not finish, the frames are blank, or the server log has exceptions.
+
+Local trial (not on the Pi; a desktop Linux box with Java 21, Gradle 9.2, Xvfb, ffmpeg):
+`python3 ci/video.py --id nuke-default --jars dist` with `dist/fabric/<mod>.jar`.
+
+## Server fire tests (ci/server_test.py)
+
+`python3 ci/server_test.py --platform fabric --jars dist` boots the server, places each variant at x = 300 * n,
+forceloads it, runs `server_test.run`, polls `expect`, and fails on any ERROR/exception line in latest.log
+(benign headless noise is listed in `ci/lib/mcserver.py`; add per-file patterns in `log_ignore`).
+Weapons that need a player (railgun, stasis, mafia, totems) only get a server test once a command can fire them
+without one (see ci/NEEDS.md); until then their video job is the end-to-end test.
+
+## Stand-in profile
+
+`ci/standin/variants.json` (`"jars": "standin"`) records the released Tovek Orbital Strike 1.0.3 and Orbital
+Wither Cannon 1.0.8 jars (mirror release `standin-jars`, sha256 in `ci/standin/jars.sha256`); it proved the
+pipeline before the mod built. Run it with `-f variants=ci/standin/variants.json`.

@@ -36,14 +36,13 @@ FLAT_SETTINGS = {
     "biome": "minecraft:plains",
 }
 
-# Game rules: 1.21.11 renamed them (snake_case ids); send both spellings, the unknown one only logs an error reply.
+# Game rules use the 1.21.11 snake_case ids (doDaylightCycle -> advance_time, ...).
 WORLD_SETUP = [
-    "gamerule doDaylightCycle false", "gamerule advance_time false",
-    "gamerule doWeatherCycle false", "gamerule advance_weather false",
-    "gamerule doMobSpawning false", "gamerule spawn_mobs false",
-    "gamerule doTileDrops false", "gamerule block_drops false",
-    "gamerule doEntityDrops false", "gamerule entity_drops false",
-    "gamerule announceAdvancements false",
+    "gamerule advance_time false",
+    "gamerule advance_weather false",
+    "gamerule spawn_mobs false",
+    "gamerule block_drops false",
+    "gamerule entity_drops false",
     "time set 6000",
     "weather clear 1000000",
     "difficulty peaceful",
@@ -275,8 +274,8 @@ class Server:
         """Run an `execute if ...` test; returns the count (0 = failed)."""
         since = self.mark()
         self.send(command)
-        m = self.wait_for(r"Test (passed|failed)(?:, count: (\d+))?", timeout, since)
-        if m.group(1) == "failed":
+        m = self.wait_for(r"(?i)Test (passed|failed)(?:[.,] count: (\d+))?", timeout, since)
+        if m.group(1).lower() == "failed":
             return 0
         return int(m.group(2) or 1)
 

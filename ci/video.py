@@ -126,6 +126,18 @@ def write_options(run_dir: Path) -> None:
     (run_dir / "options.txt").write_text("".join(f"{k}:{v}\n" for k, v in CLIENT_OPTIONS.items()))
 
 
+def x11_diag(out: Path, tag: str) -> None:
+    """Window tree + one root-window grab, so a black video can be told apart from a misplaced window."""
+    env = dict(os.environ, DISPLAY=DISPLAY)
+    with open(out / f"x11-{tag}.txt", "w") as f:
+        for cmd in (["xwininfo", "-root", "-tree"], ["xdotool", "search", "--name", "Minecraft", "getwindowgeometry"]):
+            r = subprocess.run(cmd, env=env, capture_output=True, text=True)
+            f.write("$ " + " ".join(cmd) + "\n" + r.stdout + r.stderr + "\n")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "x11grab", "-video_size", f"{W}x{H}", "-i", f"{DISPLAY}+0,0",
+                    "-frames:v", "1", str(out / f"x11-{tag}.png")], env=env)
+    print((out / f"x11-{tag}.txt").read_text()[:3000], flush=True)
+
+
 def frame_stats(mp4: Path, t: float) -> tuple[float, float]:
     """Mean and stddev of the grey levels of the frame at t seconds (64x36 thumbnail)."""
     raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.2f}", "-i", str(mp4), "-frames:v", "1",
@@ -208,8 +220,7 @@ def main() -> int:
                 ev = line.split(" ", 1)[1] if " " in line else line
                 print(f"[driver] {ev}", flush=True)
                 if ev == "joined":
-                    subprocess.run(["sh", "-c", f"command -v xdotool >/dev/null && DISPLAY={DISPLAY} "
-                                    "xdotool search --name 'Minecraft' windowmove 0 0 2>/dev/null || true"])
+                    x11_diag(out, "joined")
                 if ev == "sync record":
                     procs["ffmpeg"] = subprocess.Popen(
                         ["ffmpeg", "-y", "-v", "warning", "-f", "x11grab", "-draw_mouse", "0",
@@ -218,6 +229,7 @@ def main() -> int:
                          str(raw)], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
                         stderr=open(out / "ffmpeg-capture.log", "w"))
                     time.sleep(1.5)
+                    x11_diag(out, "record")
                     rec_t0 = time.time()
                     (work / "ack-record").touch()
                 elif ev == "sync stop":
