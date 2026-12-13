@@ -47,6 +47,7 @@ class Ctx:
         m = self.b.mark()
         self.b.send(op="look", name=who, pos=[x, y, z])
         self.b.wait(lambda e: e.get("ev") == "looked" and e.get("name") == who, 5, m)
+        time.sleep(0.5)  # the rotation reaches the server with the bot's next movement packet
 
     def slot(self, who, n):
         self.b.send(op="slot", name=who, n=n)

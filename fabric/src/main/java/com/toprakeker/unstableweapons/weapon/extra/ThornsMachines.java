@@ -79,10 +79,12 @@ public final class ThornsMachines {
                     DamageSource src = attacker != null ? w.getDamageSources().thorns(attacker) : w.getDamageSources().magic();
                     float dmg = ThornsSchedule.damage(m.min, m.max, ThreadLocalRandom.current().nextDouble());
                     le.timeUntilRegen = 0;
+                    net.minecraft.util.math.Vec3d before = le.getVelocity();
                     if (le.damage(w, src, dmg)) {
                         m.hits++;
                         m.total += dmg;
                     }
+                    if (le.isAlive()) pull(le, attacker, before);
                     if (!le.isAlive()) ti.remove();
                 }
             }
@@ -92,6 +94,18 @@ public final class ThornsMachines {
             }
         }
     }
+
+    /** Orbital+: a small knockback TOWARDS the user instead of vanilla's push away from it. */
+    private static void pull(LivingEntity le, Entity attacker, net.minecraft.util.math.Vec3d before) {
+        double dx = attacker == null ? 0 : attacker.getX() - le.getX(), dz = attacker == null ? 0 : attacker.getZ() - le.getZ();
+        double h = Math.sqrt(dx * dx + dz * dz);
+        double px = h < 1e-3 ? 0 : dx / h * PULL, pz = h < 1e-3 ? 0 : dz / h * PULL;
+        le.setVelocity(before.x + px, before.y + (h < 1e-3 ? 0 : 0.1), before.z + pz);
+        le.velocityModified = true;
+    }
+
+    /** Horizontal speed of the pull towards the user per thorns hit (blocks/tick). */
+    public static final double PULL = 0.12;
 
     private static void finish(Machine m, String why) {
         WeaponSupport.done("thorns", "default", m.at.getX(), m.at.getY(), m.at.getZ(),

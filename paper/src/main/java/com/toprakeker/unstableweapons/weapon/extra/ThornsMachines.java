@@ -75,7 +75,9 @@ public final class ThornsMachines {
                     float dmg = ThornsSchedule.damage(m.min, m.max, ThreadLocalRandom.current().nextDouble());
                     le.setNoDamageTicks(0);
                     double before = le.getHealth();
+                    org.bukkit.util.Vector vel = le.getVelocity();
                     le.damage(dmg, src);
+                    if (!le.isDead()) pull(le, attacker, vel);
                     if (le.getHealth() < before || le.isDead()) {
                         m.hits++;
                         m.total += dmg;
@@ -89,6 +91,17 @@ public final class ThornsMachines {
             }
         }
     }
+
+    /** Orbital+: a small knockback TOWARDS the user instead of vanilla's push away from it. */
+    private static void pull(LivingEntity le, Entity attacker, org.bukkit.util.Vector before) {
+        double dx = attacker == null ? 0 : attacker.getLocation().getX() - le.getLocation().getX();
+        double dz = attacker == null ? 0 : attacker.getLocation().getZ() - le.getLocation().getZ();
+        double h = Math.sqrt(dx * dx + dz * dz);
+        double px = h < 1e-3 ? 0 : dx / h * PULL, pz = h < 1e-3 ? 0 : dz / h * PULL;
+        le.setVelocity(new org.bukkit.util.Vector(before.getX() + px, before.getY() + (h < 1e-3 ? 0 : 0.1), before.getZ() + pz));
+    }
+
+    public static final double PULL = 0.12;
 
     private static void finish(Machine m, String why) {
         WeaponSupport.done("thorns", "default", m.x, m.y, m.z,

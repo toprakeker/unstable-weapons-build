@@ -121,7 +121,9 @@ public final class ArsenalSchemas {
     private static String recipeError(String v) {
         java.util.List<Recipe.Ingredient> r = Recipe.parse(v);
         if (r == null) return "Invalid recipe! Use format like: minecraft:tnt*16,minecraft:diamond*1";
-        for (Recipe.Ingredient i : r) if (!itemExists.test(i.id())) return "Unknown item '" + i.id() + "' in the recipe";
+        // itemExists is still null while GLOBAL validates its defaults during class init (field declared below it)
+        java.util.function.Predicate<String> exists = itemExists;
+        for (Recipe.Ingredient i : r) if (exists != null && !exists.test(i.id())) return "Unknown item '" + i.id() + "' in the recipe";
         return null;
     }
 }

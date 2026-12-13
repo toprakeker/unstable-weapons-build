@@ -41,6 +41,11 @@ public final class RailgunWeapon implements Weapon {
         if (shooter instanceof LivingEntity le && req.source() != FireRequest.Source.COMMAND) {
             from = le.getEyeLocation();
             look = from.getDirection();
+        } else if (shooter != null) {
+            // command strike with an executing entity (Orbital+): from 50 blocks above the shooter, aimed at the target
+            from = shooter.getLocation().add(0, 50, 0);
+            from.setWorld(req.world());
+            look = req.point().clone().subtract(from.toVector()).normalize();
         } else {
             from = req.point().clone().add(new Vector(0, 32, 0)).toLocation(req.world());
             look = new Vector(0, -1, 0);

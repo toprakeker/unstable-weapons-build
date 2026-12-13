@@ -14,8 +14,9 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.Vec3d;
 
 /**
- * Railgun (TOS): fast arrows along the shooter's look direction with gaussian scatter. Without a shooter
- * (console, magazine) they come straight down onto the target point from 32 blocks above.
+ * Railgun (TOS): fast arrows along the shooter's look direction with gaussian scatter (accuracy / precision, see
+ * RailgunAim). Command strikes with an executing entity fire from 50 blocks above it at the target (Orbital+);
+ * without one (console) they come straight down onto the target point from 32 blocks above.
  */
 public final class RailgunWeapon implements Weapon {
 
@@ -45,6 +46,11 @@ public final class RailgunWeapon implements Weapon {
             world = (ServerWorld) shooter.getEntityWorld();
             from = shooter.getEyePos();
             look = shooter.getRotationVector();
+        } else if (shooter != null) {
+            // command strike with an executing entity (Orbital+): from 50 blocks above the shooter, aimed at the target
+            world = req.world();
+            from = shooter.getEntityPos().add(0, 50, 0);
+            look = req.point().subtract(from).normalize();
         } else {
             world = req.world();
             from = req.point().add(0, 32, 0);
