@@ -39,26 +39,24 @@ public final class WitherCannonWeapon implements Weapon {
         });
     }
 
-    public static WitherParams params(Settings s) {
-        return new WitherParams(s.getInt("shots"), s.getInt("skulls"), s.getDouble("radius"), s.getInt("flightTicks"),
-                s.getInt("maxLiveSkulls"), s.getFloat("extraBlastPower"));
-    }
 
     @Override
     public FireResult fire(FireRequest req) {
         Settings s = req.settings();
         WitherType type = Patterns.WITHERS.getOrDefault(s.getString("type"));
-        WitherParams p = params(s);
+        Settings system = UnstableWeaponsPlugin.get().config().system(info().system());
+        WitherParams p = WitherParams.of(system, s);
+        double radius = s.getDouble("radius");
         Player owner = req.player();
         if (owner != null && req.source() == FireRequest.Source.ROD) {
             owner.getWorld().playSound(owner.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, SoundCategory.PLAYERS, 1.0f, 0.6f);
         }
-        WitherStrike strike = new WitherStrike(req.world(), req.point(), owner, p, type, p.radius(), p.shots(),
+        WitherStrike strike = new WitherStrike(req.world(), req.point(), owner, p, type, radius, p.shots(),
                 UnstableWeaponsPlugin.get().getLogger());
         strikes.add(strike);
         strike.tick();
         return FireResult.ok(strike.spawned(), "wither cannon " + type.id() + ": " + p.shots() + " salvos, radius "
-                + p.radius() + ", " + strike.spawned() + " skulls in the first salvo");
+                + radius + ", " + strike.spawned() + " skulls in the first salvo");
     }
 
     public void tick() {

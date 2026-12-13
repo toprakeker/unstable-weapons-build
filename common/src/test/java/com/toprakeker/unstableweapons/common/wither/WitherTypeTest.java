@@ -41,6 +41,17 @@ class WitherTypeTest {
     }
 
     @Test
+    void perItemRadiusKeepsDensityAndSpeed() {
+        var sys = com.toprakeker.unstableweapons.common.config.ArsenalSchemas.SYSTEMS.get("withercannon").create();
+        var item = sys.withOverrides(java.util.Map.of("radius", "12", "shots", "1"));
+        WitherParams p = WitherParams.of(sys, item);
+        assertEquals(57, p.radius());
+        assertEquals(1, p.shots());
+        assertEquals(66, p.skullsFor(item.getDouble("radius")), "1500 * (12/57)^2");
+        assertEquals(WitherParams.of(sys, sys).speed(), p.speed(), 1e-12);
+    }
+
+    @Test
     void paramsMatchWitherCannon108() {
         WitherParams p = new WitherParams(10, 1500, 57, 100, 4000, 2f);
         assertEquals(1500, p.skullsFor(57));

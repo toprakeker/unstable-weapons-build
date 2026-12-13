@@ -41,6 +41,17 @@ public record WitherParams(int shots, int skulls, double radius, int flightTicks
         return DomePath.salvoInterval(rimTicks, LEAD_TICKS);
     }
 
+    /**
+     * Params for one strike. The reference radius (which fixes skull speed and density, as in Wither Cannon 1.0.8
+     * where a rod's radius only changed the bowl size) always comes from the system settings; every other value,
+     * and the strike radius itself ({@code effective.getDouble("radius")}), may carry per-item overrides.
+     */
+    public static WitherParams of(com.toprakeker.unstableweapons.common.settings.Settings system,
+                                  com.toprakeker.unstableweapons.common.settings.Settings effective) {
+        return new WitherParams(effective.getInt("shots"), effective.getInt("skulls"), system.getDouble("radius"),
+                effective.getInt("flightTicks"), effective.getInt("maxLiveSkulls"), effective.getFloat("extraBlastPower"));
+    }
+
     public WitherParams withExtraBlastPower(float power) {
         return new WitherParams(shots, skulls, radius, flightTicks, maxLiveSkulls, power);
     }
