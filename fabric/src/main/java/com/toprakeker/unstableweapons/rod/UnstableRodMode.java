@@ -46,8 +46,8 @@ import net.minecraft.util.math.Vec3d;
  *   one use is spent; the rod breaks after its last use (durability 1-64, infinite rods never break).</li>
  *   <li>The armed target is data: it survives death, logout and restarts. The bobber entity itself is only the
  *   visible marker (vanilla bobbers are never saved and vanish when the owner lets go of every rod, dies, leaves
- *   or walks 32+ blocks away); it is re-spawned at the saved spot whenever the owner is back near it with a rod in
- *   hand. Every bobber of an armed rod glows.</li>
+ *   or walks 32+ blocks away; UnstableBobberMixin lifts vanilla's "a fishing rod in hand" rule for them); it is
+ *   re-spawned at the saved spot whenever the owner is back near it. Every bobber of an armed rod glows.</li>
  * </ul>
  */
 public final class UnstableRodMode implements RodMode {
@@ -318,7 +318,10 @@ public final class UnstableRodMode implements RodMode {
         r.move(dimId((ServerWorld) vis.getEntityWorld()), vis.getX(), vis.getY(), vis.getZ(), false);
     }
 
-    /** Re-spawns the marker bobber of every armed rod whose owner is near it holding a fishing rod. */
+    /**
+     * Re-spawns the marker bobber of every armed rod whose owner is online, alive and within 30 blocks of it
+     * (UnstableBobberMixin keeps marker bobbers out even when no fishing rod is in hand).
+     */
     private boolean keepMarkers() {
         boolean active = UnstableWeapons.get().rodModes().current() == this;
         for (ArmedRod r : List.copyOf(book.all())) {
@@ -334,7 +337,6 @@ public final class UnstableRodMode implements RodMode {
             }
             boolean want = active && owner != null && owner.isAlive() && !owner.isRemoved()
                     && dimId(owner.getEntityWorld()).equals(r.dim())
-                    && (owner.getMainHandStack().isOf(Items.FISHING_ROD) || owner.getOffHandStack().isOf(Items.FISHING_ROD))
                     && owner.squaredDistanceTo(r.x(), r.y(), r.z()) < VISUAL_RANGE * VISUAL_RANGE
                     && ((ServerWorld) owner.getEntityWorld()).isChunkLoaded(ChunkPos.toLong((int) r.blockX() >> 4, (int) r.blockZ() >> 4));
             if (want) spawnMarker(r, owner);

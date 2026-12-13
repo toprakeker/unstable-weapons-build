@@ -93,6 +93,21 @@ class GlobalRulesTest {
     }
 
     @Test
+    void recipeSettingsRejectUnknownItemsOncePlatformPlugsTheRegistry() {
+        var g = ArsenalSchemas.GLOBAL.create();
+        var old = ArsenalSchemas.itemExists;
+        try {
+            ArsenalSchemas.itemExists = id -> id.equals("minecraft:tnt") || id.equals("minecraft:diamond");
+            assertEquals(null, g.set("recipe.nuke", "minecraft:tnt*16,minecraft:diamond*1"));
+            assertTrue(g.set("recipe.nuke", "zz_not_a_valid_value") != null);
+            assertTrue(g.set("recipe.stab", "minecraft:tnt*3,minecraft:nope*1").contains("minecraft:nope"));
+            assertEquals("minecraft:tnt*16,minecraft:diamond*1", g.getString("recipe.nuke"), "bad values leave the old one");
+        } finally {
+            ArsenalSchemas.itemExists = old;
+        }
+    }
+
+    @Test
     void globalSchemaHasEveryGlobalKeyWithOrbitalPlusDefaults() {
         var g = ArsenalSchemas.GLOBAL;
         for (String k : List.of(GlobalKeys.PERFORMANCE_MODE, GlobalKeys.ORBITAL_OWNERSHIP, GlobalKeys.PEARL_DISAPPEAR,

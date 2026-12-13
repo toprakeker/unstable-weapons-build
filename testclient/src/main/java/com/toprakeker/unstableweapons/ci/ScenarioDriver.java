@@ -34,6 +34,8 @@ import java.nio.file.StandardOpenOption;
  *   <li>{@code fly value} – creative flight on/off, {@code hud value} – false = F1, {@code perspective first|back|front}</li>
  *   <li>{@code mark value} – write a line to the status file; {@code sync value} – write it and wait for
  *       {@code ack-<value>} from the orchestrator (used for record/stop)</li>
+ *   <li>{@code use_block} – right click the block in the crosshair; {@code click_slot slot [button] [type]} – click a
+ *       slot of the open screen (type: PICKUP, QUICK_MOVE, SWAP, ...); {@code close_screen}</li>
  *   <li>{@code quit} – leave and close the game</li>
  * </ul>
  * Every step is logged with the prefix {@code [uw-ci]}.
@@ -276,6 +278,29 @@ public final class ScenarioDriver implements ClientModInitializer {
             case "quit" -> {
                 status("done");
                 quit(client);
+            }
+            case "use_block" -> { // right click the block in the crosshair (open a barrel, press a button)
+                if (client.interactionManager == null) return;
+                if (client.crosshairTarget instanceof net.minecraft.util.hit.BlockHitResult hit
+                        && hit.getType() == net.minecraft.util.hit.HitResult.Type.BLOCK) {
+                    var result = client.interactionManager.interactBlock(player, Hand.MAIN_HAND, hit);
+                    if (result.isAccepted()) player.swingHand(Hand.MAIN_HAND);
+                    log("use_block " + hit.getBlockPos() + " -> " + result);
+                } else {
+                    log("use_block: no block in the crosshair (" + client.crosshairTarget + ")");
+                }
+            }
+            case "click_slot" -> { // click a slot of the open screen: slot, button (0 left / 1 right), type (PICKUP, QUICK_MOVE, ...)
+                if (client.interactionManager == null) return;
+                var handler = player.currentScreenHandler;
+                var type = net.minecraft.screen.slot.SlotActionType.valueOf(s.has("type") ? s.get("type").getAsString() : "PICKUP");
+                client.interactionManager.clickSlot(handler.syncId, s.get("slot").getAsInt(),
+                        s.has("button") ? s.get("button").getAsInt() : 0, type, player);
+                log("click_slot " + s.get("slot").getAsInt() + " " + type + " in " + handler.getClass().getSimpleName());
+            }
+            case "close_screen" -> {
+                player.closeHandledScreen();
+                log("close_screen");
             }
             default -> log("unknown op " + op);
         }

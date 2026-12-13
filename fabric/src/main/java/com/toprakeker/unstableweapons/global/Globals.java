@@ -15,6 +15,14 @@ import net.minecraft.world.rule.GameRules;
  */
 public final class Globals {
 
+    static {
+        // recipe settings (/oconfig recipe nuke|stab) only accept items that exist
+        com.toprakeker.unstableweapons.common.config.ArsenalSchemas.itemExists = id -> {
+            net.minecraft.util.Identifier i = net.minecraft.util.Identifier.tryParse(id);
+            return i != null && net.minecraft.registry.Registries.ITEM.containsId(i);
+        };
+    }
+
     private Globals() {
     }
 
@@ -24,6 +32,22 @@ public final class Globals {
 
     public static void register() {
         ServerLifecycleEvents.SERVER_STARTED.register(Globals::apply);
+    }
+
+    /**
+     * pearl.disappear on: the dead player's thrown pearls vanish right away, in every dimension (the game rule alone
+     * misses pearls whose owner already respawned when they tick next).
+     */
+    public static int discardPearls(MinecraftServer server, java.util.UUID owner) {
+        java.util.List<net.minecraft.entity.Entity> gone = new java.util.ArrayList<>();
+        for (net.minecraft.server.world.ServerWorld w : server.getWorlds()) {
+            for (net.minecraft.entity.Entity e : w.iterateEntities()) {
+                if (e instanceof net.minecraft.entity.projectile.thrown.EnderPearlEntity pearl && pearl.getOwner() != null
+                        && owner.equals(pearl.getOwner().getUuid())) gone.add(e);
+            }
+        }
+        gone.forEach(net.minecraft.entity.Entity::discard);
+        return gone.size();
     }
 
     /** Settings that are game state: pearl.disappear -> game rule ender_pearls_vanish_on_death. */

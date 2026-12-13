@@ -49,6 +49,15 @@ jobs:
           mkdir -p ci-out/players
           python3 -u tools/qa/globals_test.py "${{ matrix.platform }}" dist 25565 --out "ci-out/players/globals-${{ matrix.platform }}.json"
 
+      - name: MSPT, size-31 nuke with / without performance mode
+        if: always()
+        continue-on-error: true
+        env:
+          QA_CI: "1"
+        run: |
+          export QA_NODE_PATH="$HOME/.cache/uw-qa-bot/node_modules"
+          python3 -u tools/qa/globals_test.py "${{ matrix.platform }}" dist 25565 --only none --mspt --out "ci-out/players/mspt-${{ matrix.platform }}.json"
+
       - name: Command tree
         if: always() && hashFiles('tools/qa/command_tree.py') != ''
         env:

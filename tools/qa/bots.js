@@ -21,6 +21,7 @@ function join(name, host, port) {
   bot.on('messagestr', (text, position) => {
     out({ ev: position === 'game_info' ? 'actionbar' : 'msg', name, text });
   });
+  bot.on('actionBar', (msg) => out({ ev: 'actionbar', name, text: msg.toString() }));
   bot.on('death', () => out({ ev: 'death', name }));
   bot.on('kicked', (reason) => out({ ev: 'kicked', name, reason: typeof reason === 'string' ? reason : JSON.stringify(reason) }));
   bot.on('end', (reason) => { out({ ev: 'end', name, reason: String(reason) }); delete bots[name]; });

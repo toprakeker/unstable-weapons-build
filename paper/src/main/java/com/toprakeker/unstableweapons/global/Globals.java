@@ -14,11 +14,33 @@ import org.bukkit.World;
  */
 public final class Globals {
 
+    static {
+        // recipe settings (/oconfig recipe nuke|stab) only accept items that exist
+        com.toprakeker.unstableweapons.common.config.ArsenalSchemas.itemExists = id -> {
+            org.bukkit.Material m = org.bukkit.Material.matchMaterial(id);
+            return m != null && m.isItem();
+        };
+    }
+
     private Globals() {
     }
 
     public static Settings global() {
         return UnstableWeaponsPlugin.get().config().global();
+    }
+
+    /** pearl.disappear on: the dead player's thrown pearls vanish right away, in every world. */
+    public static int discardPearls(java.util.UUID owner) {
+        int n = 0;
+        for (World w : Bukkit.getWorlds()) {
+            for (org.bukkit.entity.EnderPearl p : w.getEntitiesByClass(org.bukkit.entity.EnderPearl.class)) {
+                if (p.getShooter() instanceof org.bukkit.entity.Player s && s.getUniqueId().equals(owner)) {
+                    p.remove();
+                    n++;
+                }
+            }
+        }
+        return n;
     }
 
     public static void apply() {

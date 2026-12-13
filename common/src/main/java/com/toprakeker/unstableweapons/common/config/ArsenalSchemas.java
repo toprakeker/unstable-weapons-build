@@ -115,7 +115,13 @@ public final class ArsenalSchemas {
         return schema;
     }
 
+    /** Item id check for recipe settings; the platforms plug in their item registry (globals). Default: any id. */
+    public static volatile java.util.function.Predicate<String> itemExists = id -> true;
+
     private static String recipeError(String v) {
-        return Recipe.parse(v) == null ? "Invalid recipe! Use format like: minecraft:tnt*16,minecraft:diamond*1" : null;
+        java.util.List<Recipe.Ingredient> r = Recipe.parse(v);
+        if (r == null) return "Invalid recipe! Use format like: minecraft:tnt*16,minecraft:diamond*1";
+        for (Recipe.Ingredient i : r) if (!itemExists.test(i.id())) return "Unknown item '" + i.id() + "' in the recipe";
+        return null;
     }
 }

@@ -13,7 +13,7 @@ import java.util.TreeMap;
 import java.util.regex.Pattern;
 
 /**
- * Personal settings of one player (/orbital settings feedback|durability|displayName|list|reset) and their named
+ * Personal settings of one player (/orbital settings feedback|displayName|list|reset) and their named
  * presets (/orbital settings preset save|apply|remove|list). A preset stores the personal settings and a snapshot
  * of every weapon system's settings; applying restores the personal part, the system part only for admins (it is
  * server wide). Stored per player uuid in ArsenalState section "players" via {@link #toMap()} / {@link #load}.
@@ -21,7 +21,6 @@ import java.util.regex.Pattern;
 public final class PlayerProfile {
 
     public static final String FEEDBACK = "feedback";
-    public static final String DURABILITY = "durability";
     public static final String DISPLAY_NAME = "displayName";
     private static final Pattern PRESET_NAME = Pattern.compile("[A-Za-z0-9_-]{1,32}");
 
@@ -37,17 +36,13 @@ public final class PlayerProfile {
     }
 
     /**
-     * The personal settings schema for the registered weapons: feedback (action bar messages for rod events),
-     * durability.&lt;weapon&gt; (uses of rods you give / link, 1-64) and displayName.&lt;weapon&gt; (item name,
-     * empty = the weapon's default name).
+     * The personal settings schema for the registered weapons: feedback (action bar messages for rod events) and
+     * displayName.&lt;weapon&gt; (name of the items you give / link, empty = the weapon's default name). Rod uses
+     * come from the weapon system's "durability" setting (or a per-item {@code durability=N} override).
      */
     public static SettingsSchema schema(Collection<String> weaponIds) {
         SettingsSchema s = new SettingsSchema("player")
                 .add(SettingKey.bool(FEEDBACK, true, "action bar messages when your rods arm, fire and break"));
-        for (String w : weaponIds) {
-            s.add(SettingKey.integer(DURABILITY + "." + w, RodUses.DEFAULT, RodUses.MIN, RodUses.MAX,
-                    "uses of the " + w + " rods you give or link (" + RodUses.MIN + "-" + RodUses.MAX + ")"));
-        }
         for (String w : weaponIds) {
             s.add(SettingKey.text(DISPLAY_NAME + "." + w, "", "name of the " + w + " items you give or link (empty = default)"));
         }
@@ -60,12 +55,6 @@ public final class PlayerProfile {
 
     public boolean feedback() {
         return settings.getBool(FEEDBACK);
-    }
-
-    /** Uses for a new rod of this weapon (default when the weapon is unknown to the schema). */
-    public int durability(String weapon) {
-        String k = DURABILITY + "." + weapon;
-        return settings.schema().get(k) == null ? RodUses.DEFAULT : settings.getInt(k);
     }
 
     /** Personal item name, or null for the weapon's default. */

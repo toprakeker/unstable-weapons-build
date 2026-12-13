@@ -61,15 +61,15 @@ public final class VanillaRodMode implements RodMode {
             return;
         }
         if (trigger != WeaponInfo.Trigger.CAST) return;
-        if (!cast) {
-            if (scheduled.contains(u.itemUuid())) {
-                // reeling in after the cast: the rod breaks in every game mode, the strike still lands
-                event.setCancelled(true);
-                if (event.getHook() != null) event.getHook().remove();
-                destroy(u.player(), u.hand());
-            }
+        if (!cast && scheduled.contains(u.itemUuid())) {
+            // reeling in after the cast: the rod breaks in every game mode, the strike still lands
+            event.setCancelled(true);
+            if (event.getHook() != null) event.getHook().remove();
+            destroy(u.player(), u.hand());
             return;
         }
+        // !cast here: another rod's bobber is out (one bobber per player), this click reels it in the vanilla way;
+        // this rod still fires at the crosshair, as on Fabric
         Player player = u.player();
         Block target = Targeting.lookedAtBlock(player);
         if (target == null) {

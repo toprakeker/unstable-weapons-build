@@ -30,6 +30,9 @@ public final class DeathHandler implements Listener {
         String name = victim.getName();
         boolean ban = g.getBool("deathban");
         if (ban || g.getBool("death.sound")) playDeathSound(victim, g);
+        if (g.getBool(com.toprakeker.unstableweapons.common.global.GlobalKeys.PEARL_DISAPPEAR)) {
+            com.toprakeker.unstableweapons.global.Globals.discardPearls(victim.getUniqueId());
+        }
         if (g.getBool("death.kick")) {
             java.util.UUID id = victim.getUniqueId();
             Bukkit.getScheduler().runTaskLater(plugin, () -> {

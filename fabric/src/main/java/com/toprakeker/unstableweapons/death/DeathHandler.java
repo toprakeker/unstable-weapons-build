@@ -31,6 +31,9 @@ public final class DeathHandler {
 
         boolean ban = g.getBool("deathban");
         if (ban || g.getBool("death.sound")) playDeathSound(server, victim, g);
+        if (g.getBool(com.toprakeker.unstableweapons.common.global.GlobalKeys.PEARL_DISAPPEAR)) {
+            com.toprakeker.unstableweapons.global.Globals.discardPearls(server, victim.getUuid());
+        }
         if (g.getBool("death.kick")) {
             java.util.UUID id = victim.getUuid();
             UnstableWeapons.get().scheduler().after(server, 1, () -> {

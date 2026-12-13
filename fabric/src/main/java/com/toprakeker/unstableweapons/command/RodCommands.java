@@ -52,11 +52,12 @@ import net.minecraft.util.math.BlockPos;
  * give &lt;targets&gt; thorns|nullTotem &lt;victims&gt; [amount] [infinite]   linked victims
  * link &lt;type&gt; | link thorns &lt;victims&gt; | link stasis [&lt;pos&gt;] | link stasisTotem [&lt;pos&gt;]   the held item
  * rods list [&lt;player&gt;] | count | arm &lt;pos&gt; &lt;type&gt; [id] | fire &lt;id&gt; | clear [&lt;player&gt;]   armed Unstable rods
- * settings feedback|durability &lt;type&gt;|displayName &lt;type&gt; [value] | list | reset   personal settings
+ * settings feedback|displayName &lt;type&gt; [value] | list | reset   personal settings
  * settings preset save|apply|remove &lt;name&gt; | preset list                         personal presets
  * permissions trust &lt;player&gt; | untrust &lt;name&gt; | list          (op only)  trusted non-ops may use /orbital
  * </pre>
- * Items get uses (= the giver's "durability &lt;type&gt;", 1-64) and the giver's display name for the type.
+ * Items get uses (= the weapon system's "durability" setting or a durability=N override, 1-64) and the giver's
+ * personal display name for the type.
  */
 public final class RodCommands {
 
@@ -203,7 +204,7 @@ public final class RodCommands {
         if (err != null) return Msg.fail(src, err);
         Collection<ServerPlayerEntity> targets = EntityArgumentType.getPlayers(c, "targets");
         PlayerProfile giver = mod().profiles().of(src.getPlayer());
-        int uses = giver.durability(w.id());
+        int uses = durability(w, overrides);
         String name = giver.displayName(w.id());
         for (ServerPlayerEntity p : targets) {
             for (int i = 0; i < amount; i++) {
@@ -219,6 +220,13 @@ public final class RodCommands {
         return Msg.ok(src, "Gave " + amount + " " + label + " to " + targets.size() + " player(s)"
                 + (args.infinite() ? ", infinite" : ", " + uses + " use(s) each")
                 + (overrides.isEmpty() ? "" : " with " + overrides));
+    }
+
+    /** Uses of a new rod: the weapon system's "durability" setting with the item's overrides (durability=N). */
+    static int durability(Weapon w, Map<String, String> overrides) {
+        Settings sys = mod().config().system(w.info().system());
+        if (sys == null || sys.schema().get("durability") == null) return com.toprakeker.unstableweapons.common.rod.RodUses.DEFAULT;
+        return com.toprakeker.unstableweapons.common.rod.RodUses.clamp(sys.withOverrides(overrides).getInt("durability"));
     }
 
     // ------------------------------------------------------------------ link
@@ -250,7 +258,7 @@ public final class RodCommands {
         Item base = RodItems.baseItem(w.info());
         if (!held.isOf(base)) return Msg.fail(src, "Hold a " + Registries.ITEM.getId(base).getPath() + " in your main hand!");
         PlayerProfile prof = mod().profiles().of(p);
-        int uses = prof.durability(w.id());
+        int uses = durability(w, Map.of());
         ItemStack fresh = RodItems.create(w, uses, false, null, fill);
         NbtCompound made = ItemData.read(fresh);
         ItemData.edit(held, d -> {

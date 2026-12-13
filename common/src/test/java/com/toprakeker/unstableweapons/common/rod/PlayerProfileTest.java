@@ -24,8 +24,6 @@ class PlayerProfileTest {
     void defaults() {
         PlayerProfile p = new PlayerProfile(SCHEMA);
         assertTrue(p.feedback());
-        assertEquals(1, p.durability("nuke"));
-        assertEquals(RodUses.DEFAULT, p.durability("unknownweapon"));
         assertNull(p.displayName("nuke"));
         assertNull(p.displayName("unknownweapon"));
     }
@@ -33,11 +31,8 @@ class PlayerProfileTest {
     @Test
     void settingsAreValidated() {
         PlayerProfile p = new PlayerProfile(SCHEMA);
-        assertNull(p.settings().set("durability.nuke", "4"));
-        assertEquals(4, p.durability("nuke"));
-        assertNotNull(p.settings().set("durability.nuke", "65"));
-        assertNotNull(p.settings().set("durability.nuke", "0"));
-        assertEquals(4, p.durability("nuke"));
+        assertNotNull(p.settings().set("durability.nuke", "4"), "uses live in the weapon system, not here");
+        assertNotNull(p.settings().set("feedback", "maybe"));
         assertNull(p.settings().set("displayName.stab", "Big Stab"));
         assertEquals("Big Stab", p.displayName("stab"));
         assertNull(p.settings().set("feedback", "off"));
@@ -47,15 +42,15 @@ class PlayerProfileTest {
     @Test
     void presetsSaveApplyRemove() {
         PlayerProfile p = new PlayerProfile(SCHEMA);
-        p.settings().set("durability.nuke", "8");
+        p.settings().set("feedback", "off");
         p.settings().set("displayName.nuke", "Sun");
         assertNull(p.savePreset("Big", Map.of("osc", Map.of("nuke.size", 20))));
         assertNotNull(p.savePreset("bad name!", Map.of()));
         p.settings().reset();
-        assertEquals(1, p.durability("nuke"));
+        assertTrue(p.feedback());
         PlayerProfile.Preset got = p.applyPreset("big");
         assertNotNull(got);
-        assertEquals(8, p.durability("nuke"));
+        assertFalse(p.feedback());
         assertEquals("Sun", p.displayName("nuke"));
         assertEquals(20, got.systems().get("osc").get("nuke.size"));
         assertEquals(List.of("big"), p.presetNames());
@@ -68,12 +63,12 @@ class PlayerProfileTest {
     void roundTrip() {
         PlayerProfile p = new PlayerProfile(SCHEMA);
         p.settings().set("feedback", "off");
-        p.settings().set("durability.stab", "16");
+        p.settings().set("displayName.stab", "Pointy");
         p.savePreset("a", Map.of("osc", Map.of("nuke.size", 5)));
         PlayerProfile q = new PlayerProfile(SCHEMA);
         q.load(p.toMap());
         assertFalse(q.feedback());
-        assertEquals(16, q.durability("stab"));
+        assertEquals("Pointy", q.displayName("stab"));
         assertEquals(List.of("a"), q.presetNames());
         assertEquals("5", String.valueOf(q.applyPreset("a").systems().get("osc").get("nuke.size")));
         q.load(null);
@@ -107,8 +102,6 @@ class PlayerProfileTest {
         d.register(LiteralArgumentBuilder.<Object>literal("orbital").then(settings));
         d.execute("orbital settings displayName nuke Big Bang", new Object());
         assertEquals("Big Bang", p.displayName("nuke"));
-        d.execute("orbital settings durability stab 12", new Object());
-        assertEquals(12, p.durability("stab"));
         d.execute("orbital settings feedback off", new Object());
         assertFalse(p.feedback());
         d.execute("orbital settings reset", new Object());
@@ -116,6 +109,7 @@ class PlayerProfileTest {
         assertNull(p.displayName("nuke"));
         said.clear();
         d.execute("orbital settings list", new Object());
-        assertTrue(said.stream().anyMatch(s -> s.startsWith("durability.wither = 1")), said.toString());
+        assertTrue(said.stream().anyMatch(s -> s.startsWith("feedback = enabled")), said.toString());
+        assertTrue(said.stream().anyMatch(s -> s.startsWith("displayName.wither = ")), said.toString());
     }
 }

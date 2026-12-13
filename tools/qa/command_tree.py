@@ -171,6 +171,7 @@ def main():
         s.send(f"tp {OP} {X} {q.STAND} 0")
         s.send(f"tp {USER} {X + 3} {q.STAND} 0")
         s.send(f"item replace entity {OP} weapon.mainhand with minecraft:fishing_rod")
+        s.send(f"oconfig immortality add {USER}")  # so `immortality remove` has something to complete
         time.sleep(1)
         m = b.mark()
         b.send(op="tree", name=OP)
@@ -252,6 +253,8 @@ def main():
             return out
 
         risky = re.compile(r"^(oconfig (death kick|deathban)|orbital (reload))")
+        # free-text settings: any text is a valid value by design (messages, sound ids from resource packs)
+        free_text = re.compile(r"^oconfig (deathban message|death sound id)\b")
         for tokens, nodes in paths:
             command = " ".join(tokens)
             out = run(command)
@@ -276,6 +279,8 @@ def main():
                     continue
                 bt = tokens[:i] + [bad] + tokens[i + 1:]
                 bcmd = " ".join(bt)
+                if free_text.match(bcmd):
+                    continue
                 out = run(bcmd)
                 text = "\n".join(out)
                 if ERR_INTERNAL.search(text):
@@ -288,7 +293,6 @@ def main():
                     record("bad", bcmd, True, "", out)
                 if bt[:2] == ["orbital", "strike"]:
                     s.send("kill @e[type=!minecraft:player]")
-            s.send("oconfig rod vanilla")
         s.send("oconfig reset")
 
         # ---- non-op player
@@ -298,7 +302,7 @@ def main():
             time.sleep(1.5)
             texts = [e.get("text", "") for e in b.events[m4:] if e.get("name") == USER and e.get("ev") in ("msg", "actionbar")]
             joined = " | ".join(texts)
-            refused = re.search(r"unknown|incomplete|permission|not allowed", joined, re.I) and not re.search(
+            refused = re.search(r"unknown|incomplete|permission|not allowed|Incorrect argument", joined, re.I) and not re.search(
                 r"Gave|performanceMode|set to", joined)
             record("non-op", f"{r} ({'list' if r == 'oconfig' else 'give'})", bool(refused),
                    "" if refused else "non-op player was not refused", texts[-3:])

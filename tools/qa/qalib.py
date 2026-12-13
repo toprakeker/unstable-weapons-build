@@ -25,6 +25,8 @@ GEN = ('{"biome"\\:"minecraft\\:plains","layers"\\:[{"block"\\:"minecraft\\:bedr
        '{"block"\\:"minecraft\\:dirt","height"\\:2},{"block"\\:"minecraft\\:grass_block","height"\\:1}]}')
 GROUND = -61
 STAND = -60
+if os.environ.get("QA_CI"):  # the CI flat world (ci/lib/mcserver.py): grass on top at y=56
+    GROUND, STAND = 56, 57
 
 
 def bench_lock(max_wait: float = 7200):

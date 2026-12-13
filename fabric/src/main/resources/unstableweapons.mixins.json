@@ -15,6 +15,7 @@
     "StasisCopySlotMixin",
     "TotemOfNullMixin",
     "TotemPopMixin",
+    "UnstableBobberMixin",
     "VelocityPacketMixin",
     "global.ImmortalityMixin",
     "global.PerformanceExplosionMixin",

@@ -54,7 +54,7 @@ import org.bukkit.persistence.PersistentDataType;
 /**
  * Rod and item management branches of /orbital on Paper (rods agent); same grammar as the Fabric RodCommands:
  * give (any type, stasis|stasisTotem [pos], thorns|nullTotem &lt;victims&gt;, [amount] [infinite] [key=value ...]),
- * link, rods list|count|arm|fire|clear, personal settings (feedback, durability, displayName, list, reset),
+ * link, rods list|count|arm|fire|clear, personal settings (feedback, displayName, list, reset),
  * settings preset save|apply|remove|list, permissions trust|untrust|list (op only).
  */
 public final class RodCommands {
@@ -198,7 +198,7 @@ public final class RodCommands {
         if (err != null) return Msg.fail(sender, err);
         List<Player> targets = players(c, "targets");
         PlayerProfile giver = mod().profiles().of(player(c.getSource()));
-        int uses = giver.durability(w.id());
+        int uses = durability(w, overrides);
         String name = giver.displayName(w.id());
         for (Player p : targets) {
             for (int i = 0; i < amount; i++) {
@@ -214,6 +214,13 @@ public final class RodCommands {
         return Msg.ok(sender, "Gave " + amount + " " + label + " to " + targets.size() + " player(s)"
                 + (args.infinite() ? ", infinite" : ", " + uses + " use(s) each")
                 + (overrides.isEmpty() ? "" : " with " + overrides));
+    }
+
+    /** Uses of a new rod: the weapon system's "durability" setting with the item's overrides (durability=N). */
+    static int durability(Weapon w, Map<String, String> overrides) {
+        Settings sys = mod().config().system(w.info().system());
+        if (sys == null || sys.schema().get("durability") == null) return com.toprakeker.unstableweapons.common.rod.RodUses.DEFAULT;
+        return com.toprakeker.unstableweapons.common.rod.RodUses.clamp(sys.withOverrides(overrides).getInt("durability"));
     }
 
     // ------------------------------------------------------------------ link
@@ -244,7 +251,7 @@ public final class RodCommands {
         Material base = RodItems.baseItem(w.info());
         if (held.getType() != base) return Msg.fail(sender, "Hold a " + base.getKey().getKey() + " in your main hand!");
         PlayerProfile prof = mod().profiles().of(p);
-        int uses = prof.durability(w.id());
+        int uses = durability(w, Map.of());
         String ns = mod().getName().toLowerCase(Locale.ROOT);
         ItemStack fresh = RodItems.create(w, uses, false, null, fill);
         held.editMeta(meta -> {

@@ -60,7 +60,9 @@ public final class OConfigCommand {
     private static int add(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         Map<String, String> list = ImmortalityService.read();
         int added = 0;
-        for (Player p : c.getArgument("player", PlayerSelectorArgumentResolver.class).resolve(c.getSource())) {
+        var players = c.getArgument("player", PlayerSelectorArgumentResolver.class).resolve(c.getSource());
+        if (players.isEmpty()) return Msg.fail(c.getSource().getSender(), "No player was found");
+        for (Player p : players) {
             ImmortalList.Result r = ImmortalList.add(list, p.getUniqueId().toString(), p.getName());
             if (r.ok()) {
                 added++;

@@ -40,6 +40,7 @@ def look_vec(b, who, x, y, z):
     m = b.mark()
     b.send(op="look", name=who, pos=[x, y, z])
     b.wait(lambda e: e.get("ev") == "looked" and e.get("name") == who, 5, m)
+    time.sleep(0.4)  # the server sees the new rotation with the bot's next movement packet
 
 
 def fired_at(s, since, weapon="nuke"):
@@ -140,9 +141,11 @@ def main():
         if want("immortality"):
             X = 600
             forceload(s, X, 0)
+            s.run("gamerule natural_regeneration false")
             time.sleep(2)
             tp(s, "Alpha", X, 0)
             prep_player(s, "Alpha")
+            s.send("effect clear Alpha")
             out = "\n".join(s.run("oconfig immortality add Alpha"))
             R.check("immortality add", "Alpha is now immortal" in out, out[-200:])
             out = "\n".join(s.run("oconfig immortality add Alpha"))
@@ -207,6 +210,7 @@ def main():
             R.check("after removal 1000 damage kills", b.wait(lambda e: e.get("name") == "Alpha" and e.get("ev") == "death", 5, m) is not None)
             time.sleep(2)
             s.run("oconfig immortality add Alpha")  # kept for the restart persistence check
+            s.run("gamerule natural_regeneration true")
 
         # ------------------------------------------------------------------ proximity messages
         if want("proximity"):
@@ -274,11 +278,14 @@ def main():
             prep_player(s, "Charlie")
             s.run("oconfig death kick enabled")
             m = b.mark()
+            sm = s.mark()
             s.send("damage Charlie 1000 minecraft:generic")
             k = b.wait(lambda e: e.get("name") == "Charlie" and e.get("ev") in ("kicked", "end"), 8, m)
             kicked = b.got(m, "Charlie", "kicked")
-            R.check("death kick: the dead player is kicked", bool(kicked) and "You died" in kicked[0].get("reason", ""),
-                    str(kicked[:1] or k))
+            logged = s.wait_for(r"Charlie lost connection: You died", 3, sm) is not None
+            R.check("death kick: the dead player is kicked ('You died.')",
+                    (bool(kicked) and "You died" in kicked[0].get("reason", "")) or (logged and k is not None),
+                    f"bot={kicked[:1] or k} server_log={logged}")
             s.run("oconfig death kick disabled")
             time.sleep(2)
             R.check("bot Charlie rejoins", b.join("Charlie"))
@@ -431,6 +438,23 @@ def main():
             R.check("ownership on + owner offline: refused, nothing fires, rod kept", f is None and kept == 1 and bool(ab),
                     f"fired={f} rod_kept={kept} msg={[e['text'] for e in ab][:1]}")
             R.check("bot Alpha rejoins", b.join("Alpha"))
+            time.sleep(1)
+            # unstable rod mode: cast = bobber out, reel = fire at the bobber; owned by Alpha -> Alpha's crosshair
+            s.run("oconfig rod unstable")
+            tp(s, "Alpha", X, 0)
+            prep_player(s, "Alpha", "creative")
+            time.sleep(1)
+            look_vec(b, "Alpha", X + 30.5, GROUND + 1, 0.5)
+            owned_rod_to_bravo()
+            look_vec(b, "Bravo", X - 9.5, GROUND + 1, 12.5)
+            m = s.mark()
+            b.send(op="use", name="Bravo")
+            time.sleep(3)
+            b.send(op="use", name="Bravo")
+            f = fired_at(s, m)
+            R.check("ownership on, unstable rod: reeling another player's rod fires where the owner looks",
+                    f is not None and abs(f[0] - (X + 30)) <= 1 and abs(f[2]) <= 1, f"fired={f}")
+            s.run("oconfig rod vanilla")
             s.run("oconfig orbitalOwnership disabled")
             s.send("clear Bravo minecraft:fishing_rod")
 
@@ -529,6 +553,9 @@ def main():
     print(json.dumps({k: v for k, v in summ.items() if k != "results"}))
     if a.out:
         Path(a.out).write_text(json.dumps(summ, indent=1))
+        log = d / "logs" / "latest.log"
+        if log.exists():
+            Path(a.out).with_suffix(".server.log").write_text(log.read_text(errors="replace"))
     return 0 if summ["failed"] == 0 else 1
 
 

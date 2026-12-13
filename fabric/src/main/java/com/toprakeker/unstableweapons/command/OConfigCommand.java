@@ -68,7 +68,9 @@ public final class OConfigCommand {
         MinecraftServer server = c.getSource().getServer();
         Map<String, String> list = ImmortalityService.read(server);
         int added = 0;
-        for (ServerPlayerEntity p : EntityArgumentType.getPlayers(c, "player")) {
+        var players = EntityArgumentType.getPlayers(c, "player");
+        if (players.isEmpty()) return Msg.fail(c.getSource(), "No player was found");
+        for (ServerPlayerEntity p : players) {
             ImmortalList.Result r = ImmortalList.add(list, p.getUuidAsString(), p.getName().getString());
             if (r.ok()) {
                 added++;
