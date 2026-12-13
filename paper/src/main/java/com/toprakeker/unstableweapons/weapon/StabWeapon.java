@@ -1,6 +1,5 @@
 package com.toprakeker.unstableweapons.weapon;
 
-import com.toprakeker.unstableweapons.UnstableWeaponsPlugin;
 import com.toprakeker.unstableweapons.common.ArsenalIds;
 import com.toprakeker.unstableweapons.common.pattern.Patterns;
 import com.toprakeker.unstableweapons.common.pattern.StabColumn;
@@ -9,7 +8,10 @@ import com.toprakeker.unstableweapons.common.pattern.StabType;
 import com.toprakeker.unstableweapons.common.settings.Settings;
 import com.toprakeker.unstableweapons.common.weapon.BuiltinWeapons;
 import com.toprakeker.unstableweapons.common.weapon.WeaponInfo;
+import com.toprakeker.unstableweapons.common.pattern.OscPatternSettings;
+import com.toprakeker.unstableweapons.common.pattern.StabQueue;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
@@ -44,16 +46,25 @@ public final class StabWeapon implements Weapon {
         StabType type = Patterns.STABS.getOrDefault(s.getString("stab.type"));
         StabParams p = new StabParams(s.getInt("stab.tntPerBlock"), s.getInt("stab.depth"));
         Set<String> roof = roofSet(s.getString("stab.roofBlocks"));
-        int now = 0, columns = 0;
-        for (StabColumn col : type.columns(p)) {
-            columns++;
-            if (col.delayTicks() <= 0) {
-                now += TntSpawner.stabColumn(req.world(), req.x(), req.z(), col, roof, p.depth(), ArsenalIds.STAB_TAG);
-            } else {
-                Bukkit.getScheduler().runTaskLater(UnstableWeaponsPlugin.get(), () -> TntSpawner.stabColumn(req.world(),
-                        req.x(), req.z(), col, roof, p.depth(), ArsenalIds.STAB_TAG), col.delayTicks());
+        List<String> tags = NukeWeapon.explosionTags(s);
+        List<StabColumn> cols = type.columns(p);
+        PatternRuntime.ensureStarted();
+        int now = 0;
+        if (cols.size() == 1 && cols.get(0).delayTicks() <= 0) {
+            // the TOS stab: the whole column in this very tick
+            now = new TntSpawner.Column(req.world(), req.x(), req.z(), cols.get(0), roof, p.depth(), ArsenalIds.STAB_TAG, tags).runNow();
+        } else {
+            // multi-column: one column every 2 ticks through the server-wide TNT-per-tick budget
+            StabQueue q = PatternRuntime.stabQueue();
+            long t = Bukkit.getCurrentTick();
+            int cap = s.getInt(OscPatternSettings.STAB_TNT_PER_TICK);
+            for (StabColumn col : cols) {
+                // the queue runs at the start of a tick: +1 so column 0 does not wait a tick less than on Fabric
+                q.add(t + 1 + col.delayTicks(), new TntSpawner.Column(req.world(), req.x(), req.z(), col, roof, p.depth(),
+                        ArsenalIds.STAB_TAG, tags), cap, cols.size() == 1);
             }
         }
+        int columns = cols.size();
         return FireResult.ok(now, "stab " + type.id() + ": " + columns + " column(s), " + now + " TNT now");
     }
 }

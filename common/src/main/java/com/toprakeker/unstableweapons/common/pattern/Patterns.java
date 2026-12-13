@@ -16,7 +16,17 @@ public final class Patterns {
 
     static {
         NUKES.register(new DefaultNuke());
+        NUKES.register(new RingsNuke());
+        NUKES.register(new MushroomNuke());
+        NUKES.register(new SupernovaNuke());
+        NUKES.register(new RedstoneNuke());
+        NUKES.register(new CompressedNuke());
         STABS.register(new DefaultStab());
+        STABS.register(new SquareStab());
+        STABS.register(CircleStab.circle());
+        STABS.register(CircleStab.wide());
+        STABS.register(new StarStab());
+        STABS.register(new SpiralStab());
         WITHERS.register(new DefaultWither());
         WITHERS.register(new ScatterWither());
     }

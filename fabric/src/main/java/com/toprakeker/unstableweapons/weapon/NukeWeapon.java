@@ -8,6 +8,8 @@ import com.toprakeker.unstableweapons.common.pattern.TntSpawn;
 import com.toprakeker.unstableweapons.common.settings.Settings;
 import com.toprakeker.unstableweapons.common.weapon.BuiltinWeapons;
 import com.toprakeker.unstableweapons.common.weapon.WeaponInfo;
+import com.toprakeker.unstableweapons.common.pattern.OscPatternSettings;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.world.World;
@@ -34,7 +36,17 @@ public final class NukeWeapon implements Weapon {
         NukeType type = Patterns.NUKES.getOrDefault(s.getString("nuke.type"));
         NukeParams p = new NukeParams(s.getInt("nuke.size"), s.getInt("nuke.height"), s.getInt("nuke.fuse"));
         List<TntSpawn> spawns = type.spawns(p, ThreadLocalRandom.current());
-        int n = TntSpawner.spawn(req.world(), req.block(), spawns, ArsenalIds.NUKE_TAG);
+        int n = TntSpawner.spawn(req.world(), req.block(), spawns, ArsenalIds.NUKE_TAG, explosionTags(s));
         return FireResult.ok(n, "nuke " + type.id() + " size " + p.size() + ": " + spawns.size() + " TNT");
+    }
+
+    /** Command tags carrying the OSC explosion power / damage multiplier (none at the defaults). */
+    static List<String> explosionTags(Settings s) {
+        List<String> tags = new ArrayList<>(2);
+        String p = OscPatternSettings.powerTag(s.getDouble(OscPatternSettings.POWER));
+        String d = OscPatternSettings.damageTag(s.getDouble(OscPatternSettings.DAMAGE));
+        if (p != null) tags.add(p);
+        if (d != null) tags.add(d);
+        return tags;
     }
 }

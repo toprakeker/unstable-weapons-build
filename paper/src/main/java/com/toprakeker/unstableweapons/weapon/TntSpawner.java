@@ -1,8 +1,11 @@
 package com.toprakeker.unstableweapons.weapon;
 
 import com.toprakeker.unstableweapons.UnstableWeaponsPlugin;
+import com.toprakeker.unstableweapons.common.pattern.OscPatternSettings;
 import com.toprakeker.unstableweapons.common.pattern.StabColumn;
+import com.toprakeker.unstableweapons.common.pattern.StabQueue;
 import com.toprakeker.unstableweapons.common.pattern.TntSpawn;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import org.bukkit.Bukkit;
@@ -18,47 +21,109 @@ public final class TntSpawner {
     private TntSpawner() {
     }
 
-    /** @return TNT spawned in this tick (delayed ones are scheduled) */
-    public static int spawn(World world, int x, int y, int z, List<TntSpawn> spawns, String tag) {
+    /**
+     * Spawns every TNT now or after its delayTicks; kicks are handed to {@link PatternRuntime}.
+     * @param extraTags scoreboard tags besides {@code tag} (explosion power / damage), may be empty
+     * @return TNT spawned in this tick
+     */
+    public static int spawn(World world, int x, int y, int z, List<TntSpawn> spawns, String tag, List<String> extraTags) {
         int now = 0;
         for (TntSpawn s : spawns) {
             if (s.delayTicks() <= 0) {
-                one(world, x, y, z, s, tag);
+                one(world, x, y, z, s, tag, extraTags);
                 now++;
             } else {
-                Bukkit.getScheduler().runTaskLater(UnstableWeaponsPlugin.get(), () -> one(world, x, y, z, s, tag), s.delayTicks());
+                Bukkit.getScheduler().runTaskLater(UnstableWeaponsPlugin.get(),
+                        () -> one(world, x, y, z, s, tag, extraTags), s.delayTicks());
             }
         }
         return now;
     }
 
-    private static void one(World world, int x, int y, int z, TntSpawn s, String tag) {
-        world.spawn(new Location(world, x + 0.5 + s.dx(), y + s.dy(), z + 0.5 + s.dz()), TNTPrimed.class, t -> {
+    public static int spawn(World world, int x, int y, int z, List<TntSpawn> spawns, String tag) {
+        return spawn(world, x, y, z, spawns, tag, List.of());
+    }
+
+    private static void one(World world, int x, int y, int z, TntSpawn s, String tag, List<String> extraTags) {
+        TNTPrimed tnt = world.spawn(new Location(world, x + 0.5 + s.dx(), y + s.dy(), z + 0.5 + s.dz()), TNTPrimed.class, t -> {
             t.setFuseTicks(s.fuse());
             t.setVelocity(new Vector(s.vx(), s.vy(), s.vz()));
             if (tag != null) t.addScoreboardTag(tag);
+            tag(t, extraTags);
         });
+        if (s.hasKick()) PatternRuntime.kick(tnt, s.fuse(), s.kickAge(), new Vector(s.kvx(), s.kvy(), s.kvz()));
     }
 
-    /** TOS stab column walk (see the Fabric twin). @return TNT spawned */
-    public static int stabColumn(World world, int tx, int tz, StabColumn col, Set<String> roofBlocks, int depth, String tag) {
-        int count = 0, levels = 0;
-        int x = tx + col.dx(), z = tz + col.dz();
-        for (int y = world.getMaxHeight() - 1; y >= world.getMinHeight(); y--) {
-            Material type = world.getBlockAt(x, y, z).getType();
-            if (type.isAir()) continue;
+    /** Extra tags + the explosion power from a {@code uw_power=} tag (Bukkit: the TNT's yield). */
+    static void tag(TNTPrimed t, List<String> extraTags) {
+        for (String x : extraTags) {
+            t.addScoreboardTag(x);
+            if (x.startsWith(OscPatternSettings.POWER_TAG_PREFIX)) {
+                t.setYield(OscPatternSettings.tagValue(List.of(x), OscPatternSettings.POWER_TAG_PREFIX, t.getYield()));
+            }
+        }
+    }
+
+    /** TOS stab column walk (see the Fabric twin); the column point is (target centre + dx, dz), not snapped. */
+    public static final class Column implements StabQueue.Column {
+        private final World world;
+        private final double x, z;
+        private final StabColumn col;
+        private final Set<String> roofBlocks;
+        private final int depth;
+        private final String tag;
+        private final List<String> extraTags;
+
+        public Column(World world, int tx, int tz, StabColumn col, Set<String> roofBlocks, int depth, String tag,
+                      List<String> extraTags) {
+            this.world = world;
+            this.x = tx + 0.5 + col.dx();
+            this.z = tz + 0.5 + col.dz();
+            this.col = col;
+            this.roofBlocks = roofBlocks;
+            this.depth = depth;
+            this.tag = tag;
+            this.extraTags = extraTags;
+        }
+
+        @Override
+        public int[] levels() {
+            int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
+            if (!world.isChunkLoaded(bx >> 4, bz >> 4)) return new int[0];
+            int[] out = new int[16];
+            int n = 0;
+            for (int y = world.getMaxHeight() - 1; y >= world.getMinHeight(); y--) {
+                Material type = world.getBlockAt(bx, y, bz).getType();
+                if (type.isAir()) continue;
+                if (n == out.length) out = Arrays.copyOf(out, n * 2);
+                out[n++] = y;
+                if (!roofBlocks.isEmpty() && roofBlocks.contains(type.getKey().toString())) break;
+                if (depth > 0 && n >= depth) break;
+            }
+            return Arrays.copyOf(out, n);
+        }
+
+        @Override
+        public void spawn(int y) {
             for (int i = 0; i < col.perBlock(); i++) {
                 // vanilla constructor velocity (the small hop) is kept: it lifts the blast under a standing player's feet
-                world.spawn(new Location(world, x + 0.5, y, z + 0.5), TNTPrimed.class, t -> {
+                world.spawn(new Location(world, x, y, z), TNTPrimed.class, t -> {
                     t.setFuseTicks(0);
                     t.addScoreboardTag(tag);
+                    tag(t, extraTags);
                 });
             }
-            count += col.perBlock();
-            levels++;
-            if (!roofBlocks.isEmpty() && roofBlocks.contains(type.getKey().toString())) break;
-            if (depth > 0 && levels >= depth) break;
         }
-        return count;
+
+        @Override
+        public int perBlock() {
+            return col.perBlock();
+        }
+
+        public int runNow() {
+            int[] levels = levels();
+            for (int y : levels) spawn(y);
+            return levels.length * col.perBlock();
+        }
     }
 }

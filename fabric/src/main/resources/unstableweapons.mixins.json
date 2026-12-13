@@ -8,6 +8,8 @@
     "DamageSourceMixin",
     "EntityExplosionImmunityMixin",
     "ExplosionImplMixin",
+    "OscTntPowerMixin",
+    "OscExplosionDamageMixin",
     "ProjectileEntityMixin",
     "TotemPopMixin",
     "VelocityPacketMixin"

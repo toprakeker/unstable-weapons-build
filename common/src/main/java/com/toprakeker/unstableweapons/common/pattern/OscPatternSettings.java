@@ -1,0 +1,63 @@
+package com.toprakeker.unstableweapons.common.pattern;
+
+import com.toprakeker.unstableweapons.common.config.ArsenalSchemas;
+import com.toprakeker.unstableweapons.common.settings.SettingKey;
+import com.toprakeker.unstableweapons.common.settings.SettingsSchema;
+
+/**
+ * OSC keys of the patterns area, added to the "osc" system (called once from {@link ArsenalSchemas}):
+ * {@code explosion.power} / {@code explosion.damage} (Orbital+ "OSC TNT power 4.0, damage mult x1.0": applied when a
+ * nuke / stab TNT explodes, not on the entity field) and the stab spawn budget.
+ */
+public final class OscPatternSettings {
+
+    public static final String POWER = "explosion.power";
+    public static final String DAMAGE = "explosion.damage";
+    public static final String STAB_TNT_PER_TICK = "stab.maxTntPerTick";
+    public static final double VANILLA_POWER = 4.0;
+    /** Command tags carrying a non-default power / damage multiplier on a nuke or stab TNT. */
+    public static final String POWER_TAG_PREFIX = "uw_power=";
+    public static final String DAMAGE_TAG_PREFIX = "uw_dmg=";
+
+    private static boolean done;
+
+    private OscPatternSettings() {
+    }
+
+    public static synchronized void register() {
+        if (done) return;
+        done = true;
+        SettingsSchema osc = ArsenalSchemas.SYSTEMS.get(ArsenalSchemas.OSC);
+        osc.add(SettingKey.decimal(POWER, VANILLA_POWER, 0, 64,
+                "explosion power of nuke / stab TNT (vanilla TNT 4)"));
+        osc.add(SettingKey.decimal(DAMAGE, 1.0, 0, 100,
+                "multiplier on the damage nuke / stab explosions deal to entities"));
+        osc.add(SettingKey.integer(STAB_TNT_PER_TICK, 256, 0, 100_000,
+                "most stab TNT spawned per tick by multi-column stabs, server wide (0 = no cap); "
+                        + "the default single-column stab is never split"));
+    }
+
+    /** Command tag for a non-default power, or null. */
+    public static String powerTag(double power) {
+        return Math.abs(power - VANILLA_POWER) < 1e-9 ? null : POWER_TAG_PREFIX + (float) power;
+    }
+
+    /** Command tag for a non-default damage multiplier, or null. */
+    public static String damageTag(double mult) {
+        return Math.abs(mult - 1.0) < 1e-9 ? null : DAMAGE_TAG_PREFIX + (float) mult;
+    }
+
+    /** Value of a tag with this prefix among the tags, or {@code fallback}. */
+    public static float tagValue(Iterable<String> tags, String prefix, float fallback) {
+        for (String t : tags) {
+            if (t.startsWith(prefix)) {
+                try {
+                    return Float.parseFloat(t.substring(prefix.length()));
+                } catch (NumberFormatException e) {
+                    return fallback;
+                }
+            }
+        }
+        return fallback;
+    }
+}

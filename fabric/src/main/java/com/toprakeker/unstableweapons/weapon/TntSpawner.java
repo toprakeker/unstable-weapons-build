@@ -2,6 +2,7 @@ package com.toprakeker.unstableweapons.weapon;
 
 import com.toprakeker.unstableweapons.UnstableWeapons;
 import com.toprakeker.unstableweapons.common.pattern.StabColumn;
+import com.toprakeker.unstableweapons.common.pattern.StabQueue;
 import com.toprakeker.unstableweapons.common.pattern.TntSpawn;
 import java.util.List;
 import java.util.Set;
@@ -10,6 +11,8 @@ import net.minecraft.entity.TntEntity;
 import net.minecraft.registry.Registries;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
 
 /** Turns pattern output (common TntSpawn / StabColumn) into primed TNT in a Fabric world. */
 public final class TntSpawner {
@@ -17,54 +20,106 @@ public final class TntSpawner {
     private TntSpawner() {
     }
 
-    /** Spawns every TNT now or after its delayTicks. @return TNT spawned in this tick */
-    public static int spawn(ServerWorld world, BlockPos target, List<TntSpawn> spawns, String tag) {
+    /**
+     * Spawns every TNT now or after its delayTicks; kicks are handed to {@link PatternRuntime}.
+     * @param extraTags command tags besides {@code tag} (explosion power / damage), may be empty
+     * @return TNT spawned in this tick
+     */
+    public static int spawn(ServerWorld world, BlockPos target, List<TntSpawn> spawns, String tag, List<String> extraTags) {
         int now = 0;
         for (TntSpawn s : spawns) {
             if (s.delayTicks() <= 0) {
-                one(world, target, s, tag);
+                one(world, target, s, tag, extraTags);
                 now++;
             } else {
-                UnstableWeapons.get().scheduler().after(world.getServer(), s.delayTicks(), () -> one(world, target, s, tag));
+                UnstableWeapons.get().scheduler().after(world.getServer(), s.delayTicks(),
+                        () -> one(world, target, s, tag, extraTags));
             }
         }
         return now;
     }
 
-    private static void one(ServerWorld world, BlockPos t, TntSpawn s, String tag) {
+    public static int spawn(ServerWorld world, BlockPos target, List<TntSpawn> spawns, String tag) {
+        return spawn(world, target, spawns, tag, List.of());
+    }
+
+    private static void one(ServerWorld world, BlockPos t, TntSpawn s, String tag, List<String> extraTags) {
         TntEntity tnt = new TntEntity(world, t.getX() + 0.5 + s.dx(), t.getY() + s.dy(), t.getZ() + 0.5 + s.dz(), null);
         tnt.setFuse(s.fuse());
         tnt.setVelocity(s.vx(), s.vy(), s.vz());
         if (tag != null) tnt.addCommandTag(tag);
+        for (String x : extraTags) tnt.addCommandTag(x);
         world.spawnEntity(tnt);
+        if (s.hasKick()) PatternRuntime.kick(tnt, s.fuse(), s.kickAge(), new Vec3d(s.kvx(), s.kvy(), s.kvz()));
     }
 
     /**
-     * Tovek Orbital Strike's stab column walk: from the build limit down, {@code perBlock} instant TNT in every non-air
-     * block (with the vanilla hop velocity, which lifts the blast under a standing player's feet), stopping after
-     * the first roof block or after {@code depth} levels (0 = whole column).
-     * @return TNT spawned
+     * Tovek Orbital Strike's stab column walk: from the build limit down, every non-air block (with the vanilla hop
+     * velocity, which lifts the blast under a standing player's feet), stopping after the first roof block or after
+     * {@code depth} levels (0 = whole column). {@link #spawnLevel} puts {@code perBlock} instant TNT in one level.
+     * The column point is (target centre + dx, dz), not snapped; the blocks walked are the ones under it.
      */
-    public static int stabColumn(ServerWorld world, BlockPos target, StabColumn col, Set<String> roofBlocks, int depth,
-                                 String tag) {
-        int count = 0, levels = 0;
-        int x = target.getX() + col.dx(), z = target.getZ() + col.dz();
-        BlockPos.Mutable pos = new BlockPos.Mutable(x, 0, z);
-        for (int y = world.getTopYInclusive(); y >= world.getBottomY(); y--) {
-            pos.setY(y);
-            BlockState state = world.getBlockState(pos);
-            if (state.isAir()) continue;
+    public static final class Column implements StabQueue.Column {
+        private final ServerWorld world;
+        private final double x, z;
+        private final StabColumn col;
+        private final Set<String> roofBlocks;
+        private final int depth;
+        private final String tag;
+        private final List<String> extraTags;
+
+        public Column(ServerWorld world, BlockPos target, StabColumn col, Set<String> roofBlocks, int depth, String tag,
+                      List<String> extraTags) {
+            this.world = world;
+            this.x = target.getX() + 0.5 + col.dx();
+            this.z = target.getZ() + 0.5 + col.dz();
+            this.col = col;
+            this.roofBlocks = roofBlocks;
+            this.depth = depth;
+            this.tag = tag;
+            this.extraTags = extraTags;
+        }
+
+        @Override
+        public int[] levels() {
+            int bx = MathHelper.floor(x), bz = MathHelper.floor(z);
+            if (!world.isChunkLoaded(bx >> 4, bz >> 4)) return new int[0];
+            BlockPos.Mutable pos = new BlockPos.Mutable(bx, 0, bz);
+            int[] out = new int[16];
+            int n = 0;
+            for (int y = world.getTopYInclusive(); y >= world.getBottomY(); y--) {
+                pos.setY(y);
+                BlockState state = world.getBlockState(pos);
+                if (state.isAir()) continue;
+                if (n == out.length) out = java.util.Arrays.copyOf(out, n * 2);
+                out[n++] = y;
+                if (!roofBlocks.isEmpty() && roofBlocks.contains(Registries.BLOCK.getId(state.getBlock()).toString())) break;
+                if (depth > 0 && n >= depth) break;
+            }
+            return java.util.Arrays.copyOf(out, n);
+        }
+
+        @Override
+        public void spawn(int y) {
             for (int i = 0; i < col.perBlock(); i++) {
-                TntEntity hop = new TntEntity(world, x + 0.5, y, z + 0.5, null);
+                TntEntity hop = new TntEntity(world, x, y, z, null);
                 hop.setFuse(0);
                 hop.addCommandTag(tag);
+                for (String t : extraTags) hop.addCommandTag(t);
                 world.spawnEntity(hop);
             }
-            count += col.perBlock();
-            levels++;
-            if (!roofBlocks.isEmpty() && roofBlocks.contains(Registries.BLOCK.getId(state.getBlock()).toString())) break;
-            if (depth > 0 && levels >= depth) break;
         }
-        return count;
+
+        @Override
+        public int perBlock() {
+            return col.perBlock();
+        }
+
+        /** Walks and spawns the whole column now. @return TNT spawned */
+        public int runNow() {
+            int[] levels = levels();
+            for (int y : levels) spawn(y);
+            return levels.length * col.perBlock();
+        }
     }
 }

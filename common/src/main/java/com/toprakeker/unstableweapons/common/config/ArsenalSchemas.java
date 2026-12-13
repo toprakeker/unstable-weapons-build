@@ -91,6 +91,8 @@ public final class ArsenalSchemas {
                 .add(SettingKey.decimal("extraBlastPower", 2.0, 0, 20, "extra explosion per skull (default type only)"))
                 .add(SettingKey.decimal("aimRange", 400, 8, 1024, "max aim distance of the rod"))
                 .add(SettingKey.integer("delay", 0, 0, 72_000, "ticks before the first salvo")));
+        // patterns agent: osc explosion power / damage, stab TNT budget
+        com.toprakeker.unstableweapons.common.pattern.OscPatternSettings.register();
     }
 
     private ArsenalSchemas() {
