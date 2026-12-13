@@ -45,14 +45,18 @@ public final class WitherCannonWeapon implements Weapon {
         Settings s = req.settings();
         WitherType type = Patterns.WITHERS.getOrDefault(s.getString("type"));
         Settings system = UnstableWeaponsPlugin.get().config().system(info().system());
+        s = s.copy(); // Orbital+ style keys: shots-amount, density, range (0 = classic shots / skulls / radius)
+        s.setValue("shots", com.toprakeker.unstableweapons.common.weapon.WeaponSystems.witherShots(s.getInt("shots"), s.getInt("shots-amount")));
+        s.setValue("skulls", com.toprakeker.unstableweapons.common.weapon.WeaponSystems.witherSkulls(s.getInt("skulls"), s.getDouble("density")));
         WitherParams p = WitherParams.of(system, s);
-        double radius = s.getDouble("radius");
+        double radius = com.toprakeker.unstableweapons.common.weapon.WeaponSystems.witherRadius(s.getDouble("radius"), s.getDouble("range"));
         Player owner = req.player();
         if (owner != null && req.source() == FireRequest.Source.ROD) {
             owner.getWorld().playSound(owner.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, SoundCategory.PLAYERS, 1.0f, 0.6f);
         }
         WitherStrike strike = new WitherStrike(req.world(), req.point(), owner, p, type, radius, p.shots(),
                 UnstableWeaponsPlugin.get().getLogger());
+        strike.interval(s.getInt("interval"));
         strikes.add(strike);
         strike.tick();
         return FireResult.ok(strike.spawned(), "wither cannon " + type.id() + ": " + p.shots() + " salvos, radius "

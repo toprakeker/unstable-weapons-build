@@ -92,6 +92,7 @@ public final class UnstableWeaponsPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(new RodHandler(), this);
         Bukkit.getPluginManager().registerEvents(new CombatListener(), this);
         Bukkit.getPluginManager().registerEvents(new DeathHandler(), this);
+        com.toprakeker.unstableweapons.weapon.extra.WeaponHooks.init(this); // hook memory, totems, barrel stasis, ticks
         Bukkit.getPluginManager().registerEvents(new com.toprakeker.unstableweapons.global.GlobalsListener(), this);
         com.toprakeker.unstableweapons.global.Globals.apply();
         Bukkit.getScheduler().runTaskTimer(this, () -> {
@@ -114,6 +115,7 @@ public final class UnstableWeaponsPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         if (rodModes != null) rodModes.all().forEach(RodMode::onDisable);
+        com.toprakeker.unstableweapons.weapon.extra.WeaponHooks.shutdown();
         Bukkit.getScheduler().cancelTasks(this);
         if (weapons.get("wither") instanceof WitherCannonWeapon w) w.stopAll();
         WitherCannonAccess.LIVE.clear();
@@ -133,5 +135,6 @@ public final class UnstableWeaponsPlugin extends JavaPlugin {
         weapons.register(new StasisWeapon());
         weapons.register(new RailgunWeapon());
         weapons.register(new WitherCannonWeapon());
+        com.toprakeker.unstableweapons.weapon.extra.WeaponHooks.registerWeapons(weapons); // boss, mafia, thorns, totems, magazine
     }
 }

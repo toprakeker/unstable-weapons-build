@@ -38,11 +38,19 @@ public final class WolfWeapon implements Weapon {
         Location at = req.source() == FireRequest.Source.ROD ? req.shooter().getLocation()
                 : req.point().toLocation(req.world());
         int amount = s.getInt("amount");
-        spawn(at, req.player(), amount, s.getBool("armor"));
+        spawn(at, req.player(), amount, s.getBool("armor"),
+                com.toprakeker.unstableweapons.common.weapon.WolfEffects.parse(s.getString("effects")));
         return FireResult.ok(amount, amount + " wolves");
     }
 
     public static void spawn(Location base, Player owner, int amount, boolean armor) {
+        spawn(base, owner, amount, armor, com.toprakeker.unstableweapons.common.weapon.WolfEffects.parse(
+                com.toprakeker.unstableweapons.common.weapon.WolfEffects.DEFAULT_TEXT));
+    }
+
+    /** @param effects potion effects of every wolf (wolf effects setting; duration -1 = infinite) */
+    public static void spawn(Location base, Player owner, int amount, boolean armor,
+                             java.util.List<com.toprakeker.unstableweapons.common.weapon.WolfEffects.Effect> effects) {
         ThreadLocalRandom rng = ThreadLocalRandom.current();
         Location at = base.clone();
         at.setYaw(0f);
@@ -58,9 +66,11 @@ public final class WolfWeapon implements Weapon {
                 wolf.setHealth(40.0);
                 wolf.setCollarColor(DyeColor.RED);
                 if (armor && wolf.getEquipment() != null) wolf.getEquipment().setItem(EquipmentSlot.BODY, new ItemStack(Material.WOLF_ARMOR));
-                wolf.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 3600, 1));
-                wolf.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 3600, 1));
-                wolf.addPotionEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, 9600, 0));
+                for (var ef : effects) {
+                    org.bukkit.NamespacedKey key = org.bukkit.NamespacedKey.fromString(ef.id());
+                    PotionEffectType type = key == null ? null : org.bukkit.Registry.EFFECT.get(key);
+                    if (type != null) wolf.addPotionEffect(new PotionEffect(type, ef.duration(), ef.amplifier(), false, !ef.hideParticles()));
+                }
                 wolf.addScoreboardTag(ArsenalIds.WOLF_TAG);
                 double angle = rng.nextDouble() * (2 * Math.PI);
                 double horizontal = 0.57 + rng.nextDouble() * (0.80 - 0.57);

@@ -47,13 +47,13 @@ public final class RailgunWeapon implements Weapon {
         }
         World world = from.getWorld();
         int amount = s.getInt("amount");
-        double sigma = SIGMA * s.getDouble("precision");
+        double[][] dirs = com.toprakeker.unstableweapons.common.weapon.RailgunAim.directions(look.getX(), look.getY(),
+                look.getZ(), amount, s.getDouble("accuracy"), s.getDouble("precision"), ThreadLocalRandom.current());
         double velocity = s.getDouble("velocity");
         double damage = s.getDouble("damage");
         ThreadLocalRandom rng = ThreadLocalRandom.current();
         for (int i = 0; i < amount; i++) {
-            Vector dir = new Vector(look.getX() + rng.nextGaussian() * sigma, look.getY() + rng.nextGaussian() * sigma,
-                    look.getZ() + rng.nextGaussian() * sigma).normalize();
+            Vector dir = new Vector(dirs[i][0], dirs[i][1], dirs[i][2]);
             world.spawn(from, Arrow.class, a -> {
                 if (shooter instanceof ProjectileSource ps) a.setShooter(ps);
                 a.addScoreboardTag(ArsenalIds.RAILGUN_TAG);

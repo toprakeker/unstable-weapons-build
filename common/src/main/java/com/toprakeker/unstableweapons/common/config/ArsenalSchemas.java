@@ -100,6 +100,8 @@ public final class ArsenalSchemas {
                 .add(SettingKey.integer("delay", 0, 0, 72_000, "ticks before the first salvo")));
         // patterns agent: osc explosion power / damage, stab TNT budget
         com.toprakeker.unstableweapons.common.pattern.OscPatternSettings.register();
+        // weapons agent: boss, thorns, nullTotem, mafia, magazine + extra keys (keep last: it fills in durability)
+        com.toprakeker.unstableweapons.common.weapon.WeaponSystems.register();
     }
 
     private ArsenalSchemas() {

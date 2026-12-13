@@ -87,6 +87,7 @@ public final class OrbitalCommand {
         root.then(strike());
         RodCommands.register(root); // give, link, rods, personal settings + presets, permissions trust (rods agent)
         root.then(settings());
+        WeaponCommands.register(root); // magazine, debug fire, wolf summon/kill, thorns, nullTotem
         root.then(CommandManager.literal("wither").requires(OrbitalCommand::admin)
                 .then(CommandManager.literal("stop").executes(c -> {
                     int n = ((WitherCannonWeapon) mod().weapons().get("wither")).stopAll();
@@ -177,6 +178,7 @@ public final class OrbitalCommand {
             });
             SettingsCommands.attach(sys, schema, c -> mod().config().system(schema.id()), Msg.FEEDBACK,
                     c -> mod().configFile().save());
+            WeaponCommands.extendSystem(schema.id(), sys); // wolf effects list|add|remove
             systems.then(sys);
         }
         return CommandManager.literal("settings").requires(OrbitalCommand::user).then(systems);

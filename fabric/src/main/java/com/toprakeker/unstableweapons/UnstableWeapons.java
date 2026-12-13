@@ -100,6 +100,7 @@ public final class UnstableWeapons implements ModInitializer {
         DeathHandler deaths = new DeathHandler();
         WitherCannonWeapon wither = (WitherCannonWeapon) weapons.get("wither");
 
+        com.toprakeker.unstableweapons.weapon.extra.WeaponHooks.init(); // before RodHandler: hook memory, weapon ticks
         UseItemCallback.EVENT.register((player, world, hand) -> {
             if (world.isClient() || !(player instanceof ServerPlayerEntity sp)) return ActionResult.PASS;
             return rods.onUse(sp, (ServerWorld) world, hand);
@@ -157,5 +158,6 @@ public final class UnstableWeapons implements ModInitializer {
         weapons.register(new StasisWeapon());
         weapons.register(new RailgunWeapon());
         weapons.register(new WitherCannonWeapon());
+        com.toprakeker.unstableweapons.weapon.extra.WeaponHooks.registerWeapons(weapons); // boss, mafia, thorns, totems, magazine
     }
 }

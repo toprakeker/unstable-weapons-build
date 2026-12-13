@@ -34,7 +34,7 @@ public final class WitherStrike {
     private final WitherParams cfg;
     private final WitherType type;
     private final int count;
-    private final int interval;
+    private int interval;
     private final double speed;
     private final double height;
     private final int shots;
@@ -60,6 +60,12 @@ public final class WitherStrike {
         this.count = cfg.skullsFor(radius);
         this.speed = cfg.speed();
         this.interval = cfg.intervalFor(radius);
+    }
+
+    /** Overrides the salvo interval (withercannon interval setting; 0 keeps the automatic one). */
+    public WitherStrike interval(int ticks) {
+        if (ticks > 0) this.interval = ticks;
+        return this;
     }
 
     /** Skulls spawned so far (all salvos). */

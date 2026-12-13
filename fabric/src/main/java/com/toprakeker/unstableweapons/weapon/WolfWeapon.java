@@ -44,11 +44,19 @@ public final class WolfWeapon implements Weapon {
         ServerWorld world = atShooter ? (ServerWorld) req.shooter().getEntityWorld() : req.world();
         Vec3d at = atShooter ? req.shooter().getEntityPos() : req.point();
         int amount = s.getInt("amount");
-        spawn(world, at, owner, amount, s.getBool("armor"));
+        spawn(world, at, owner, amount, s.getBool("armor"),
+                com.toprakeker.unstableweapons.common.weapon.WolfEffects.parse(s.getString("effects")));
         return FireResult.ok(amount, amount + " wolves");
     }
 
     public static void spawn(ServerWorld world, Vec3d at, ServerPlayerEntity owner, int amount, boolean armor) {
+        spawn(world, at, owner, amount, armor, com.toprakeker.unstableweapons.common.weapon.WolfEffects.parse(
+                com.toprakeker.unstableweapons.common.weapon.WolfEffects.DEFAULT_TEXT));
+    }
+
+    /** @param effects potion effects of every wolf (wolf effects setting; duration -1 = infinite) */
+    public static void spawn(ServerWorld world, Vec3d at, ServerPlayerEntity owner, int amount, boolean armor,
+                             java.util.List<com.toprakeker.unstableweapons.common.weapon.WolfEffects.Effect> effects) {
         ThreadLocalRandom rng = ThreadLocalRandom.current();
         for (int i = 0; i < amount; i++) {
             WolfEntity wolf = new WolfEntity(EntityType.WOLF, world);
@@ -58,9 +66,11 @@ public final class WolfWeapon implements Weapon {
             wolf.setHealth(40.0f);
             wolf.setComponent(DataComponentTypes.WOLF_COLLAR, DyeColor.RED);
             if (armor) wolf.equipStack(EquipmentSlot.BODY, new ItemStack(Items.WOLF_ARMOR));
-            wolf.addStatusEffect(new StatusEffectInstance(StatusEffects.SPEED, 3600, 1));
-            wolf.addStatusEffect(new StatusEffectInstance(StatusEffects.STRENGTH, 3600, 1));
-            wolf.addStatusEffect(new StatusEffectInstance(StatusEffects.FIRE_RESISTANCE, 9600, 0));
+            for (var ef : effects) {
+                var entry = net.minecraft.registry.Registries.STATUS_EFFECT.getEntry(net.minecraft.util.Identifier.of(ef.id()));
+                entry.ifPresent(e -> wolf.addStatusEffect(new StatusEffectInstance(e, ef.duration(), ef.amplifier(), false,
+                        !ef.hideParticles())));
+            }
             wolf.addCommandTag(ArsenalIds.WOLF_TAG);
             double angle = rng.nextDouble() * (2 * Math.PI);
             double horizontal = 0.57 + rng.nextDouble() * (0.80 - 0.57);

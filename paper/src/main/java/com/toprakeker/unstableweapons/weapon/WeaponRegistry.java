@@ -78,6 +78,7 @@ public final class WeaponRegistry {
         UnstableWeaponsPlugin.get().getLogger().info("fired " + w.id() + " at " + req.x() + " " + req.y() + " " + req.z()
                 + " in " + req.world().getName() + " by " + (req.shooter() == null ? "-" : req.shooter().getName())
                 + " (" + req.source() + "): " + r.message());
+        com.toprakeker.unstableweapons.weapon.extra.StrikeLog.afterFire(w, req, r); // "strike done" line
         return r;
     }
 }

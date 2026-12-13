@@ -1,0 +1,44 @@
+package com.toprakeker.unstableweapons.weapon.extra;
+
+import com.toprakeker.unstableweapons.weapon.BossWeapon;
+import com.toprakeker.unstableweapons.weapon.MafiaWeapon;
+import com.toprakeker.unstableweapons.weapon.MagazineWeapon;
+import com.toprakeker.unstableweapons.weapon.NullTotemWeapon;
+import com.toprakeker.unstableweapons.weapon.StasisTotemWeapon;
+import com.toprakeker.unstableweapons.weapon.ThornsWeapon;
+import com.toprakeker.unstableweapons.weapon.WeaponRegistry;
+import org.bukkit.Bukkit;
+import org.bukkit.plugin.java.JavaPlugin;
+
+/** Wiring of the weapons agent's weapons on Paper (called from UnstableWeaponsPlugin, two lines). */
+public final class WeaponHooks {
+
+    private WeaponHooks() {
+    }
+
+    public static void registerWeapons(WeaponRegistry weapons) {
+        weapons.register(new BossWeapon());
+        weapons.register(new MafiaWeapon());
+        weapons.register(new ThornsWeapon());
+        weapons.register(new NullTotemWeapon());
+        weapons.register(new StasisTotemWeapon());
+        weapons.register(new MagazineWeapon());
+    }
+
+    public static void init(JavaPlugin plugin) {
+        Bukkit.getPluginManager().registerEvents(new HookMemory(), plugin);
+        Bukkit.getPluginManager().registerEvents(new TotemEvents(), plugin);
+        Bukkit.getPluginManager().registerEvents(new BarrelStasis(), plugin);
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            ThornsMachines.tick();
+            Magazines.tick();
+            BarrelStasis.tick();
+            StrikeLog.tick();
+        }, 1L, 1L);
+    }
+
+    public static void shutdown() {
+        ThornsMachines.stopAll();
+        Magazines.kill(null);
+    }
+}

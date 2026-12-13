@@ -51,7 +51,8 @@ public final class RailgunWeapon implements Weapon {
             look = new Vec3d(0, -1, 0);
         }
         int amount = s.getInt("amount");
-        double sigma = SIGMA * s.getDouble("precision");
+        double[][] dirs = com.toprakeker.unstableweapons.common.weapon.RailgunAim.directions(look.x, look.y, look.z, amount,
+                s.getDouble("accuracy"), s.getDouble("precision"), ThreadLocalRandom.current());
         double velocity = s.getDouble("velocity");
         ThreadLocalRandom rng = ThreadLocalRandom.current();
         for (int i = 0; i < amount; i++) {
@@ -60,8 +61,7 @@ public final class RailgunWeapon implements Weapon {
             arrow.addCommandTag(ArsenalIds.RAILGUN_TAG); // death message never names the shooter (DamageSourceMixin)
             arrow.setDamage(s.getDouble("damage"));
             arrow.pickupType = PersistentProjectileEntity.PickupPermission.DISALLOWED;
-            Vec3d dir = new Vec3d(look.x + rng.nextGaussian() * sigma, look.y + rng.nextGaussian() * sigma,
-                    look.z + rng.nextGaussian() * sigma).normalize();
+            Vec3d dir = new Vec3d(dirs[i][0], dirs[i][1], dirs[i][2]);
             arrow.setVelocity(dir.multiply(velocity));
             world.spawnEntity(arrow);
         }
