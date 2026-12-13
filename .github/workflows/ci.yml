@@ -36,9 +36,10 @@ permissions:
   contents: read
   actions: read
 
+# A running sync is never cancelled (its videos finish); while it runs, only the newest waiting sync is kept.
 concurrency:
   group: ci-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+  cancel-in-progress: false
 
 jobs:
   plan:
