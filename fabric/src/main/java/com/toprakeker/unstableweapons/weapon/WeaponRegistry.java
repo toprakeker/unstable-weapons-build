@@ -47,7 +47,9 @@ public final class WeaponRegistry {
     }
 
     /** Fires now or after the weapon's delay setting. */
-    public FireResult fire(Weapon w, FireRequest req) {
+    public FireResult fire(Weapon w, FireRequest request) {
+        FireRequest req = com.toprakeker.unstableweapons.global.OwnerBinding.redirect(request); // orbitalOwnership
+        if (req == null) return FireResult.fail(w.id() + ": the owner of this weapon is offline or not aiming at a block");
         int delay = w.delayTicks(req.settings());
         if (delay <= 0) return fireNow(w, req);
         MinecraftServer server = req.world().getServer();

@@ -42,6 +42,10 @@ public final class RodHandler implements Listener {
             }
         }
         if (w == null) return;
+        if (!com.toprakeker.unstableweapons.global.OwnerBinding.allowUse(player, stack)) { // orbitalOwnership
+            event.setCancelled(true);
+            return;
+        }
         ItemData.Snapshot data = ItemData.read(stack);
         String uuid = data.getString(ArsenalIds.ITEM_UUID);
         if (uuid == null) return;
@@ -66,6 +70,7 @@ public final class RodHandler implements Listener {
         event.setUseInteractedBlock(Event.Result.DENY);
         event.setCancelled(true);
         Player player = event.getPlayer();
+        if (!com.toprakeker.unstableweapons.global.OwnerBinding.allowUse(player, stack)) return; // orbitalOwnership
         ItemData.Snapshot data = ItemData.read(stack);
         String uuid = data.getString(ArsenalIds.ITEM_UUID);
         ArsenalState state = UnstableWeaponsPlugin.get().state();

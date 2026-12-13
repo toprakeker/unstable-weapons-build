@@ -164,6 +164,7 @@ public final class OrbitalCommand {
         for (Player p : targets) {
             for (int i = 0; i < amount; i++) {
                 ItemStack stack = ItemData.create(w, pdc -> ItemData.putOverrides(pdc, overrides));
+                com.toprakeker.unstableweapons.global.OwnerBinding.setOwner(stack, p); // orbitalOwnership
                 for (ItemStack rest : p.getInventory().addItem(stack).values()) p.getWorld().dropItem(p.getLocation(), rest);
             }
         }
@@ -216,6 +217,7 @@ public final class OrbitalCommand {
             pdc.set(ItemData.key(ArsenalIds.ITEM_WEAPON), PersistentDataType.STRING, w.id());
             pdc.set(ItemData.key(ArsenalIds.ITEM_UUID), PersistentDataType.STRING, java.util.UUID.randomUUID().toString());
         });
+        com.toprakeker.unstableweapons.global.OwnerBinding.setOwner(held, p); // orbitalOwnership
         held.editMeta(m -> {
             if (!m.hasDisplayName()) m.displayName(Component.text(w.info().displayName()));
         });

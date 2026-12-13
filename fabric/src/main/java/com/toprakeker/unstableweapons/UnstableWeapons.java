@@ -126,6 +126,7 @@ public final class UnstableWeapons implements ModInitializer {
             OrbitalCommand.register(dispatcher);
             OConfigCommand.register(dispatcher);
         });
+        com.toprakeker.unstableweapons.global.Globals.register();
         TraceRecorder.enableIfRequested();
         LOG.info("Unstable Weapons ready: weapons {}, rod modes {}, rod mode '{}'", weapons.ids(),
                 rodModes.all().stream().map(RodMode::id).toList(), rodModes.current().id());

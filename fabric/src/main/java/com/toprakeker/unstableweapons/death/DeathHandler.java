@@ -12,34 +12,34 @@ import net.minecraft.server.BannedPlayerEntry;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.PlayerConfigEntry;
 import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
 /**
- * Tovek Orbital Strike's death features driven by global settings: proximity death messages, death sound
- * (death.sound, or always with deathban, as in TOS) and the death ban. Globals agent: death kick and proximity
- * chat / join / leave belong here too.
+ * Death features driven by global settings: death sound (death.sound, or always with deathban, as in TOS), the
+ * death ban (TOS) and death kick (death.kick: kicked one tick after dying). Proximity death / chat / join / leave
+ * messages are mixins (mixin/global, global/ProximityMessages).
  */
 public final class DeathHandler {
 
     public void onDeath(ServerPlayerEntity victim, DamageSource source) {
         Settings g = UnstableWeapons.get().config().global();
         MinecraftServer server = victim.getEntityWorld().getServer();
-        ServerWorld world = victim.getEntityWorld();
         String name = victim.getName().getString();
 
-        if (g.getBool("messages.proximity")) {
-            double range = g.getDouble("messages.proximity.range");
-            Text msg = Text.literal(name + " died");
-            for (ServerPlayerEntity p : server.getPlayerManager().getPlayerList()) {
-                if (p == victim || (p.getEntityWorld() == world && p.distanceTo(victim) <= range)) p.sendMessage(msg, false);
-            }
-        }
         boolean ban = g.getBool("deathban");
         if (ban || g.getBool("death.sound")) playDeathSound(server, victim, g);
+        if (g.getBool("death.kick")) {
+            java.util.UUID id = victim.getUuid();
+            UnstableWeapons.get().scheduler().after(server, 1, () -> {
+                ServerPlayerEntity online = server.getPlayerManager().getPlayer(id);
+                if (online != null) online.networkHandler.disconnect(
+                        Text.literal(com.toprakeker.unstableweapons.common.global.GlobalKeys.DEATH_KICK_MESSAGE));
+            });
+            UnstableWeapons.LOG.info("death.kick: kicking {}", name);
+        }
         if (!ban) return;
 
         ArsenalState state = ArsenalState.get(server);

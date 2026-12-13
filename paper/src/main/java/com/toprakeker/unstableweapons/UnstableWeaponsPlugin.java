@@ -84,6 +84,8 @@ public final class UnstableWeaponsPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(new RodHandler(), this);
         Bukkit.getPluginManager().registerEvents(new CombatListener(), this);
         Bukkit.getPluginManager().registerEvents(new DeathHandler(), this);
+        Bukkit.getPluginManager().registerEvents(new com.toprakeker.unstableweapons.global.GlobalsListener(), this);
+        com.toprakeker.unstableweapons.global.Globals.apply();
         Bukkit.getScheduler().runTaskTimer(this, () -> {
             TotemLockout.tick();
             wither.tick();

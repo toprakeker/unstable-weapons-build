@@ -51,7 +51,9 @@ public final class WeaponRegistry {
         return sys.withOverrides(fixed);
     }
 
-    public FireResult fire(Weapon w, FireRequest req) {
+    public FireResult fire(Weapon w, FireRequest request) {
+        FireRequest req = com.toprakeker.unstableweapons.global.OwnerBinding.redirect(request); // orbitalOwnership
+        if (req == null) return FireResult.fail(w.id() + ": the owner of this weapon is offline or not aiming at a block");
         int delay = w.delayTicks(req.settings());
         if (delay <= 0) return fireNow(w, req);
         Entity shooter = req.shooter();

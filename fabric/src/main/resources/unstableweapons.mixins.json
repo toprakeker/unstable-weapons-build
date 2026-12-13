@@ -12,7 +12,12 @@
     "OscExplosionDamageMixin",
     "ProjectileEntityMixin",
     "TotemPopMixin",
-    "VelocityPacketMixin"
+    "VelocityPacketMixin",
+    "global.ImmortalityMixin",
+    "global.PerformanceExplosionMixin",
+    "global.ProximityChatMixin",
+    "global.ProximityDeathMixin",
+    "global.ProximityLeaveMixin"
   ],
   "injectors": { "defaultRequire": 1 }
 }

@@ -28,6 +28,7 @@ public final class RodHandler {
         if (weaponId == null) return ActionResult.PASS;
         Weapon weapon = UnstableWeapons.get().weapons().get(weaponId);
         if (weapon == null) return ActionResult.PASS; // item from a newer version
+        if (!com.toprakeker.unstableweapons.global.OwnerBinding.allowUse(player, stack)) return ActionResult.FAIL; // orbitalOwnership
         NbtCompound data = ItemData.read(stack);
         String uuid = ItemData.uuid(data);
         if (uuid == null) return ActionResult.PASS;

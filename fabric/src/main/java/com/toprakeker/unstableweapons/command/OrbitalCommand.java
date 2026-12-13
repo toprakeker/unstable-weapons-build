@@ -168,6 +168,7 @@ public final class OrbitalCommand {
         for (ServerPlayerEntity p : targets) {
             for (int i = 0; i < amount; i++) {
                 ItemStack stack = ItemData.create(w, data -> ItemData.putOverrides(data, overrides));
+                com.toprakeker.unstableweapons.global.OwnerBinding.setOwner(stack, p); // orbitalOwnership
                 if (!p.getInventory().insertStack(stack)) p.dropItem(stack, false);
             }
         }
@@ -220,6 +221,7 @@ public final class OrbitalCommand {
             NbtCompound made = ItemData.read(fresh);
             for (String k : made.getKeys()) d.put(k, made.get(k));
         });
+        com.toprakeker.unstableweapons.global.OwnerBinding.setOwner(held, p); // orbitalOwnership
         if (!held.contains(net.minecraft.component.DataComponentTypes.CUSTOM_NAME)) {
             held.set(net.minecraft.component.DataComponentTypes.CUSTOM_NAME, Text.literal(w.info().displayName()));
         }

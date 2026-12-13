@@ -16,7 +16,10 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
 
-/** TOS death features driven by global settings: proximity messages, death sound, death ban. */
+/**
+ * Death features driven by global settings: death sound, death ban (TOS) and death kick (one tick after dying).
+ * Proximity death messages: global/GlobalsListener.
+ */
 public final class DeathHandler implements Listener {
 
     @EventHandler
@@ -25,17 +28,16 @@ public final class DeathHandler implements Listener {
         Settings g = plugin.config().global();
         Player victim = event.getEntity();
         String name = victim.getName();
-        if (g.getBool("messages.proximity")) {
-            double range = g.getDouble("messages.proximity.range");
-            Component msg = Component.text(name + " died");
-            for (Player p : Bukkit.getOnlinePlayers()) {
-                if (p == victim || (p.getWorld() == victim.getWorld() && p.getLocation().distance(victim.getLocation()) <= range)) {
-                    p.sendMessage(msg);
-                }
-            }
-        }
         boolean ban = g.getBool("deathban");
         if (ban || g.getBool("death.sound")) playDeathSound(victim, g);
+        if (g.getBool("death.kick")) {
+            java.util.UUID id = victim.getUniqueId();
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                Player online = Bukkit.getPlayer(id);
+                if (online != null) online.kick(Component.text(com.toprakeker.unstableweapons.common.global.GlobalKeys.DEATH_KICK_MESSAGE));
+            }, 1L);
+            plugin.getLogger().info("death.kick: kicking " + name);
+        }
         if (!ban) return;
         ArsenalState state = plugin.state();
         int deaths = state.addDeath(victim.getUniqueId().toString());

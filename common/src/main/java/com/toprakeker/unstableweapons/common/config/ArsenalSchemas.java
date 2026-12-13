@@ -29,9 +29,16 @@ public final class ArsenalSchemas {
                     "rod behaviour: vanilla (one bobber per player) or a registered rod mode"))
             .add(SettingKey.decimal("rod.delay", 0.75, 0, 60,
                     "seconds between casting a cast-trigger rod (nuke, stab, wolf, stasis) and the strike"))
-            .add(SettingKey.bool("messages.proximity", false, "death messages only reach nearby players"))
-            .add(SettingKey.decimal("messages.proximity.range", 500, 0, 1_000_000, "proximity message range (blocks)"))
-            .add(SettingKey.bool("death.sound", false, "play a sound around a player who dies (always on with deathban)"))
+            .add(SettingKey.bool("performanceMode", false,
+                    "lag reducer: explosions of orbital TNT / skulls drop no block items"))
+            .add(SettingKey.bool("orbitalOwnership", false,
+                    "weapons used by someone else fire where their owner is looking (refused while the owner is offline)"))
+            .add(SettingKey.bool("pearl.disappear", false, "thrown ender pearls vanish when the thrower dies"))
+            .add(SettingKey.bool("messages.proximity", false,
+                    "chat, join / leave and death messages only reach players within range"))
+            .add(SettingKey.decimal("messages.proximity.range", 50, 0, 1_000_000, "proximity message range (blocks)"))
+            .add(SettingKey.bool("death.sound", true, "play a sound around a player who dies (always on with deathban)"))
+            .add(SettingKey.bool("death.kick", false, "kick players right after they die"))
             .add(SettingKey.text("death.sound.id", "minecraft:entity.wither.spawn", "sound played on death"))
             .add(SettingKey.decimal("death.sound.range", 500, 0, 1_000_000, "death sound range (blocks)"))
             .add(SettingKey.bool("deathban", false, "ban players after deathban.deaths deaths"))

@@ -23,6 +23,9 @@ public final class ArsenalIds {
     public static final String ITEM_UUID = "uuid";
     /** Per-item setting overrides: a compound of "settingKey" -> value for the weapon's system. */
     public static final String ITEM_OVERRIDES = "overrides";
+    /** Owner of the item (Orbital Ownership): player uuid and last known name. */
+    public static final String ITEM_OWNER = "owner";
+    public static final String ITEM_OWNER_NAME = "owner_name";
     public static final String ITEM_STASIS_X = "stasis_x";
     public static final String ITEM_STASIS_Y = "stasis_y";
     public static final String ITEM_STASIS_Z = "stasis_z";
