@@ -45,56 +45,81 @@ CLIENT_OPTIONS = {
 }
 
 
-def target_pt(off=(0, 0, 0), center=True) -> list[float]:
-    c = 0.5 if center else 0.0
-    return [TARGET[0] + off[0] + c, TARGET[1] + off[1] + c, TARGET[2] + off[2] + c]
+def rel(off) -> list[float]:
+    return [TARGET[0] + 0.5 + off[0], TARGET[1] + off[1], TARGET[2] + 0.5 + off[2]]
 
 
 def build_scenario(v: dict) -> tuple[list[dict], dict]:
+    """Driver steps for one variant. Camera modes (variant `camera`):
+    oblique  cinematic camera entity at `distance`/`height`/`azimuth` from the target, framing target + `look_dy`;
+             the player stands on the ground at `player.offset` (default 28 blocks out, 25 deg off the camera
+             line) and aims at `player.aim` (default: the target block)
+    fixed    camera entity at target + `pos`, looking at target + `look`; player as above
+    player   no camera entity: first/third person from the player at target + `offset`, aiming at
+             target + `look_at_offset` (the view is the player's)"""
     S = max(1, int(v.get("slowdown", 4)))
     rate = max(1, round(20 / S))
     cam = v.get("camera", {})
+    mode = cam.get("mode", "oblique")
     f = lambda s: mc.fill(s, TARGET)  # noqa: E731
     steps: list[dict] = [{"op": "wait", "ticks": 40}, {"op": "cmd", "value": "tick rate 20"}]
     steps += [{"op": "cmd", "value": f(c)} for c in v.get("player_setup", [])]
-    # scene blocks/entities (setup) are sent by the server console before the client joins (see main)
-    if cam.get("mode", "oblique") == "player":
-        off = cam.get("offset", [0, 1, 0])
-        pos = [TARGET[0] + off[0] + 0.5, TARGET[1] + off[1], TARGET[2] + off[2] + 0.5]
-        aim = target_pt(cam.get("look_at_offset", [0, 0, 10]))
-        frame = aim
-        fly = False
+    # scene blocks/entities (`setup`) are sent by the server console before the client joins (see main)
+    pl = v.get("player", {})
+    if mode == "player":
+        off = cam.get("offset", pl.get("offset", [0, 1, 0]))
+        ppos = rel(off)
+        aim = [TARGET[0] + 0.5 + cam.get("look_at_offset", [0, 0, 10])[0],
+               TARGET[1] + 0.5 + cam.get("look_at_offset", [0, 0, 10])[1],
+               TARGET[2] + 0.5 + cam.get("look_at_offset", [0, 0, 10])[2]]
+        cpos, frame = None, aim
     else:
-        az = math.radians(cam.get("azimuth", 225))
-        d, h = cam.get("distance", 70), cam.get("height", 50)
-        pos = [TARGET[0] + 0.5 + d * math.cos(az), TARGET[1] + h, TARGET[2] + 0.5 + d * math.sin(az)]
-        aim = target_pt()
-        frame = target_pt((0, cam.get("look_dy", 10), 0))
-        fly = True
+        if mode == "fixed":
+            cpos = rel(cam["pos"])
+            frame = rel(cam.get("look", [0, 0, 0]))
+        else:
+            az = math.radians(cam.get("azimuth", 225))
+            d, h = cam.get("distance", 70), cam.get("height", 50)
+            cpos = rel([d * math.cos(az), h, d * math.sin(az)])
+            frame = rel([0, cam.get("look_dy", 10), 0])
+        if "offset" in pl:
+            ppos = rel(pl["offset"])
+        else:
+            paz = math.radians(cam.get("azimuth", 225) + pl.get("azimuth_shift", 25))
+            pd = pl.get("distance", 28)
+            ppos = rel([round(pd * math.cos(paz)), 1, round(pd * math.sin(paz))])
+        a = pl.get("aim", [0, 0, 0])
+        aim = [TARGET[0] + 0.5 + a[0], TARGET[1] + 0.5 + a[1], TARGET[2] + 0.5 + a[2]]
     steps += [
-        {"op": "cmd", "value": "tp @s %.2f %.2f %.2f" % tuple(pos)},
+        {"op": "cmd", "value": "tp @s %.2f %.2f %.2f" % tuple(ppos)},
         {"op": "wait", "ticks": 5},
-        {"op": "fly", "value": fly},
-        {"op": "look_at", "pos": frame},
-        {"op": "wait_terrain", "timeout_ticks": 600},
-        {"op": "wait", "ticks": 60},
+        {"op": "fly", "value": False},
+        {"op": "look_at", "pos": aim},
     ]
+    if cpos is not None:
+        steps += [
+            {"op": "cmd", "value": "kill @e[type=minecraft:item_display,name=uw_cam]"},
+            {"op": "cmd", "value": 'summon minecraft:item_display %.2f %.2f %.2f {CustomName:"uw_cam"}' % tuple(cpos)},
+            {"op": "camera", "value": "uw_cam", "timeout_ticks": 200},
+            {"op": "look_at", "who": "camera", "pos": frame},
+        ]
+    steps += [{"op": "wait_terrain", "timeout_ticks": 600}, {"op": "wait", "ticks": 60}]
     steps += [{"op": "cmd", "value": f(c)} for c in v.get("give", [])]
     steps += [
         {"op": "wait", "ticks": 10},
         {"op": "slot", "value": 0},
         {"op": "hud", "value": False},
-        {"op": "perspective", "value": v.get("perspective", "first")},
+        {"op": "perspective", "value": v.get("perspective", "first") if cpos is None else "first"},
+        {"op": "fov", "value": int(cam.get("fov", 70))},
         {"op": "cmd", "value": f"tick rate {rate}"},
         {"op": "wait", "ticks": 3},
         {"op": "sync", "value": "record"},
         {"op": "wait", "ticks": int(v.get("pre_ticks", 40)) // 2},
+        {"op": "look_at", "pos": aim},
     ]
     fire = v.get("fire", "rod_cast")
-    aim_steps = [] if aim == frame else [{"op": "look_at", "pos": aim, "ticks": 10}, {"op": "wait", "ticks": 12}]
     if fire == "command":
         fs = [{"op": "cmd", "value": f(c)} for c in v["fire_commands"]]
-        aim_steps = []
     elif fire == "rod_cast":
         fs = [{"op": "use"}]
     elif fire == "rod_cast_reel":
@@ -105,12 +130,9 @@ def build_scenario(v: dict) -> tuple[list[dict], dict]:
         fs = [{"op": "hold_use", "ticks": int(v.get("hold_ticks", 30))}, {"op": "wait", "ticks": 5}, {"op": "use"}]
     elif fire == "steps":
         fs = json.loads(f(json.dumps(v["fire_steps"])))
-        aim_steps = []
     else:
         raise SystemExit(f"unknown fire mode {fire}")
-    steps += aim_steps + fs
-    if aim_steps:
-        steps.append({"op": "look_at", "pos": frame, "ticks": 20})
+    steps += fs
     rest = int(v.get("pre_ticks", 40)) - int(v.get("pre_ticks", 40)) // 2
     steps += [
         {"op": "wait", "ticks": int(v.get("effect_ticks", 300)) + rest},
@@ -118,7 +140,8 @@ def build_scenario(v: dict) -> tuple[list[dict], dict]:
         {"op": "cmd", "value": "tick rate 20"},
         {"op": "quit"},
     ]
-    meta = {"slowdown": S, "tick_rate": rate, "speed": 20 / rate, "camera_pos": pos, "frame": frame, "aim": aim}
+    meta = {"slowdown": S, "tick_rate": rate, "speed": 20 / rate, "camera_mode": mode, "camera_pos": cpos,
+            "frame": frame, "player_pos": ppos, "aim": aim}
     return steps, meta
 
 

@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.Perspective;
+import net.minecraft.entity.Entity;
 import net.minecraft.util.Hand;
 
 import java.io.IOException;
@@ -50,6 +51,12 @@ public final class ScenarioDriver implements ClientModInitializer {
     private boolean finished;
     private float panFromYaw, panFromPitch, panToYaw, panToPitch;
     private int panTotal, panDone;
+    private boolean panCamera;
+    /** Cinematic camera: an entity (summoned by name) the client renders from; null = the player's eyes. */
+    private Entity cam;
+    private String camWanted;
+    private int camWaitTicks;
+    private float camYaw, camPitch;
 
     @Override
     public void onInitializeClient() {
@@ -89,8 +96,45 @@ public final class ScenarioDriver implements ClientModInitializer {
             panDone++;
             double t = (double) panDone / panTotal;
             t = t * t * (3 - 2 * t); // smoothstep
-            setRotation(player, (float) (panFromYaw + (panToYaw - panFromYaw) * t),
-                    (float) (panFromPitch + (panToPitch - panFromPitch) * t));
+            float y = (float) (panFromYaw + (panToYaw - panFromYaw) * t);
+            float p = (float) (panFromPitch + (panToPitch - panFromPitch) * t);
+            if (panCamera) {
+                camYaw = y;
+                camPitch = p;
+            } else {
+                setRotation(player, y, p);
+            }
+        }
+        if (camWanted != null) {
+            for (Entity e : client.world.getEntities()) {
+                if (e.getCustomName() != null && camWanted.equals(e.getCustomName().getString())) {
+                    cam = e;
+                    break;
+                }
+            }
+            if (cam != null) {
+                log("camera entity " + camWanted + " at " + cam.getX() + " " + cam.getY() + " " + cam.getZ());
+                client.setCameraEntity(cam);
+                camWanted = null;
+            } else if (--camWaitTicks <= 0) {
+                log("camera entity " + camWanted + " not found, staying on the player");
+                status("error camera " + camWanted);
+                camWanted = null;
+            } else {
+                return;
+            }
+        }
+        if (cam != null) {
+            if (cam.isRemoved()) {
+                log("camera entity removed, back to the player");
+                cam = null;
+                client.setCameraEntity(player);
+            } else {
+                // also resets the interpolation start, so the camera does not wobble between frames
+                cam.refreshPositionAndAngles(cam.getX(), cam.getY(), cam.getZ(), camYaw, camPitch);
+                cam.setHeadYaw(camYaw);
+                if (client.getCameraEntity() != cam) client.setCameraEntity(cam);
+            }
         }
         if (holdTicks > 0) {
             client.options.useKey.setPressed(true);
@@ -143,7 +187,7 @@ public final class ScenarioDriver implements ClientModInitializer {
 
     private void run(MinecraftClient client, ClientPlayerEntity player, JsonObject s) {
         String op = s.get("op").getAsString();
-        log("step " + index + "/" + steps.size() + " " + s);
+        if (!s.has("again")) log("step " + index + "/" + steps.size() + " " + s);
         switch (op) {
             case "cmd" -> {
                 String c = s.get("value").getAsString();
@@ -155,18 +199,30 @@ public final class ScenarioDriver implements ClientModInitializer {
             case "wait_terrain" -> waitTerrain(client, s.has("timeout_ticks") ? s.get("timeout_ticks").getAsInt() : 200);
             case "look_at" -> {
                 JsonArray p = s.getAsJsonArray("pos");
-                double dx = p.get(0).getAsDouble() - player.getX();
-                double dy = p.get(1).getAsDouble() - player.getEyeY();
-                double dz = p.get(2).getAsDouble() - player.getZ();
+                boolean onCam = s.has("who") && s.get("who").getAsString().equals("camera");
+                if (onCam && cam == null) {
+                    log("look_at camera without a camera entity, skipped");
+                    return;
+                }
+                Entity from = onCam ? cam : player;
+                double dx = p.get(0).getAsDouble() - from.getX();
+                double dy = p.get(1).getAsDouble() - (onCam ? from.getY() : from.getEyeY());
+                double dz = p.get(2).getAsDouble() - from.getZ();
                 float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
                 float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
                 int ticks = s.has("ticks") ? s.get("ticks").getAsInt() : 0;
                 if (ticks <= 0) {
-                    setRotation(player, yaw, pitch);
+                    if (onCam) {
+                        camYaw = yaw;
+                        camPitch = pitch;
+                    } else {
+                        setRotation(player, yaw, pitch);
+                    }
                 } else {
                     // smooth pan over `ticks` client ticks (non-blocking: the next steps run meanwhile)
-                    panFromYaw = player.getYaw();
-                    panFromPitch = player.getPitch();
+                    panCamera = onCam;
+                    panFromYaw = onCam ? camYaw : player.getYaw();
+                    panFromPitch = onCam ? camPitch : player.getPitch();
                     float dyaw = yaw - panFromYaw;
                     dyaw = (float) (dyaw - 360.0 * Math.floor((dyaw + 180.0) / 360.0));
                     panToYaw = panFromYaw + dyaw;
@@ -200,6 +256,17 @@ public final class ScenarioDriver implements ClientModInitializer {
                 case "front" -> Perspective.THIRD_PERSON_FRONT;
                 default -> Perspective.FIRST_PERSON;
             });
+            case "camera" -> {
+                String name = s.get("value").getAsString();
+                if (name.equals("player")) {
+                    cam = null;
+                    client.setCameraEntity(player);
+                } else {
+                    camWanted = name;
+                    camWaitTicks = s.has("timeout_ticks") ? s.get("timeout_ticks").getAsInt() : 200;
+                }
+            }
+            case "fov" -> client.options.getFov().setValue(s.get("value").getAsInt());
             case "mark" -> status(s.get("value").getAsString());
             case "sync" -> {
                 waitingAck = s.get("value").getAsString();
@@ -241,6 +308,7 @@ public final class ScenarioDriver implements ClientModInitializer {
             JsonObject again = new JsonObject();
             again.addProperty("op", "wait_terrain");
             again.addProperty("timeout_ticks", timeout - 1);
+            again.addProperty("again", true);
             steps.set(--index, again);
             waitTicks = 1;
         } else {
