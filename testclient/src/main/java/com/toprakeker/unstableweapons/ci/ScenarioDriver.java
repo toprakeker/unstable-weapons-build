@@ -168,7 +168,7 @@ public final class ScenarioDriver implements ClientModInitializer {
         }
         // run steps until one of them waits
         while (index < steps.size() && waitTicks == 0 && waitUntilMs == 0 && waitingAck == null && holdTicks == 0
-                && !finished) {
+                && camWanted == null && !finished) {
             JsonObject step = steps.get(index++).getAsJsonObject();
             try {
                 run(client, player, step);
@@ -178,7 +178,7 @@ public final class ScenarioDriver implements ClientModInitializer {
             }
         }
         if (index >= steps.size() && !finished && waitTicks == 0 && waitUntilMs == 0 && waitingAck == null
-                && holdTicks == 0) {
+                && holdTicks == 0 && camWanted == null) {
             log("scenario finished");
             status("done");
             quit(client);

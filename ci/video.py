@@ -69,9 +69,8 @@ def build_scenario(v: dict) -> tuple[list[dict], dict]:
     if mode == "player":
         off = cam.get("offset", pl.get("offset", [0, 1, 0]))
         ppos = rel(off)
-        aim = [TARGET[0] + 0.5 + cam.get("look_at_offset", [0, 0, 10])[0],
-               TARGET[1] + 0.5 + cam.get("look_at_offset", [0, 0, 10])[1],
-               TARGET[2] + 0.5 + cam.get("look_at_offset", [0, 0, 10])[2]]
+        lo = cam.get("look_at_offset", [0, 0, 10])
+        aim = [TARGET[0] + 0.5 + lo[0], TARGET[1] + 0.99 + lo[1], TARGET[2] + 0.5 + lo[2]]
         cpos, frame = None, aim
     else:
         if mode == "fixed":
@@ -89,7 +88,8 @@ def build_scenario(v: dict) -> tuple[list[dict], dict]:
             pd = pl.get("distance", 28)
             ppos = rel([round(pd * math.cos(paz)), 1, round(pd * math.sin(paz))])
         a = pl.get("aim", [0, 0, 0])
-        aim = [TARGET[0] + 0.5 + a[0], TARGET[1] + 0.5 + a[1], TARGET[2] + 0.5 + a[2]]
+        # aim at the centre of the block's TOP face, so a shallow ray from far away still hits that block
+        aim = [TARGET[0] + 0.5 + a[0], TARGET[1] + 0.99 + a[1], TARGET[2] + 0.5 + a[2]]
     steps += [
         {"op": "cmd", "value": "tp @s %.2f %.2f %.2f" % tuple(ppos)},
         {"op": "wait", "ticks": 5},
