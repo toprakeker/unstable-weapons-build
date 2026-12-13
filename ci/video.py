@@ -16,6 +16,7 @@ import argparse
 import json
 import math
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -152,6 +153,7 @@ def frame_stats(mp4: Path, t: float) -> tuple[float, float]:
 
 
 def main() -> int:
+    global DISPLAY
     ap = argparse.ArgumentParser()
     ap.add_argument("--id", required=True)
     ap.add_argument("--jars", default="dist")
@@ -202,6 +204,9 @@ def main() -> int:
         env = dict(os.environ, DISPLAY=DISPLAY, UW_CI_DIR=str(work), LIBGL_ALWAYS_SOFTWARE="1",
                    GALLIUM_DRIVER="llvmpipe", LP_NUM_THREADS=os.environ.get("LP_NUM_THREADS", "3"),
                    UW_CI_USER=mc.PLAYER)
+        # Loom wraps runClient in its own `xvfb-run` when it sees a CI environment; we want our display.
+        for k in ("CI", "GITHUB_ACTIONS"):
+            env.pop(k, None)
         tc = mc.ROOT / "testclient"
         write_options(tc / "run")
         clog = open(out / "client.log", "w")
@@ -222,6 +227,13 @@ def main() -> int:
                 ev = line.split(" ", 1)[1] if " " in line else line
                 print(f"[driver] {ev}", flush=True)
                 if ev == "joined":
+                    clog.flush()
+                    m = re.search(r"DISPLAY=(:\d+)", (out / "client.log").read_text(errors="replace"))
+                    if m and m.group(1) != DISPLAY:
+                        print(f"client is on {m.group(1)}, not {DISPLAY}: recording that display", flush=True)
+                        DISPLAY = m.group(1)
+                    subprocess.run(["xdotool", "search", "--name", "Minecraft", "windowmove", "0", "0"],
+                                   env=dict(os.environ, DISPLAY=DISPLAY), capture_output=True)
                     x11_diag(out, "joined")
                 if ev == "sync record":
                     procs["ffmpeg"] = subprocess.Popen(
