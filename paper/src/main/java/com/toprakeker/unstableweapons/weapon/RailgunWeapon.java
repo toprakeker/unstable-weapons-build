@@ -1,0 +1,67 @@
+package com.toprakeker.unstableweapons.weapon;
+
+import com.toprakeker.unstableweapons.common.ArsenalIds;
+import com.toprakeker.unstableweapons.common.settings.Settings;
+import com.toprakeker.unstableweapons.common.weapon.BuiltinWeapons;
+import com.toprakeker.unstableweapons.common.weapon.WeaponInfo;
+import java.util.concurrent.ThreadLocalRandom;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.entity.AbstractArrow;
+import org.bukkit.entity.Arrow;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.projectiles.ProjectileSource;
+import org.bukkit.util.Vector;
+
+/** Railgun (TOS). From an item: along the shooter's look; from a command: straight down from 32 blocks up. */
+public final class RailgunWeapon implements Weapon {
+
+    public static final double SIGMA = 0.0075;
+
+    @Override
+    public WeaponInfo info() {
+        return BuiltinWeapons.RAILGUN;
+    }
+
+    @Override
+    public int delayTicks(Settings s) {
+        return s.getInt("delay");
+    }
+
+    @Override
+    public FireResult fire(FireRequest req) {
+        Settings s = req.settings();
+        Entity shooter = req.shooter();
+        if (req.source() != FireRequest.Source.COMMAND && req.source() != FireRequest.Source.OTHER && shooter == null) {
+            return FireResult.fail("shooter is gone");
+        }
+        Location from;
+        Vector look;
+        if (shooter instanceof LivingEntity le && req.source() != FireRequest.Source.COMMAND) {
+            from = le.getEyeLocation();
+            look = from.getDirection();
+        } else {
+            from = req.point().clone().add(new Vector(0, 32, 0)).toLocation(req.world());
+            look = new Vector(0, -1, 0);
+        }
+        World world = from.getWorld();
+        int amount = s.getInt("amount");
+        double sigma = SIGMA * s.getDouble("precision");
+        double velocity = s.getDouble("velocity");
+        double damage = s.getDouble("damage");
+        ThreadLocalRandom rng = ThreadLocalRandom.current();
+        for (int i = 0; i < amount; i++) {
+            Vector dir = new Vector(look.getX() + rng.nextGaussian() * sigma, look.getY() + rng.nextGaussian() * sigma,
+                    look.getZ() + rng.nextGaussian() * sigma).normalize();
+            world.spawn(from, Arrow.class, a -> {
+                if (shooter instanceof ProjectileSource ps) a.setShooter(ps);
+                a.addScoreboardTag(ArsenalIds.RAILGUN_TAG);
+                a.setDamage(damage);
+                a.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
+                a.setVelocity(dir.clone().multiply(velocity));
+            });
+        }
+        return FireResult.ok(amount, amount + " arrows");
+    }
+}

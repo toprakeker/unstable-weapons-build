@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "package": "com.toprakeker.unstableweapons.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "BlockCollisionSpliteratorMixin",
+    "CannonSkullStabilityMixin",
+    "DamageSourceMixin",
+    "EntityExplosionImmunityMixin",
+    "ExplosionImplMixin",
+    "ProjectileEntityMixin",
+    "TotemPopMixin",
+    "VelocityPacketMixin"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}

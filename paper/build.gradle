@@ -1,0 +1,39 @@
+plugins {
+    id 'java'
+}
+
+group = 'com.toprakeker.unstableweapons'
+version = '0.1.0'
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(21) }
+}
+
+tasks.withType(JavaCompile).configureEach { it.options.release = 21 }
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://repo.papermc.io/repository/maven-public/' }
+}
+
+// Pure-Java code shared with the Fabric mod (patterns, settings, config schema, geometry) and its unit tests
+sourceSets {
+    main { java { srcDir '../common/src/main/java' } }
+    test { java { srcDir '../common/src/test/java' } }
+}
+
+dependencies {
+    compileOnly 'io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT'
+    testImplementation 'io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT' // brigadier for the settings tree tests
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+processResources {
+    filesMatching('plugin.yml') { expand 'version': project.version }
+}
+
+base { archivesName = 'unstableweapons-paper' }
+
+test { useJUnitPlatform() }

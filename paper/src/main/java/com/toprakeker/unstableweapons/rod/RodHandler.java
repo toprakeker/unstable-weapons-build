@@ -1,0 +1,83 @@
+package com.toprakeker.unstableweapons.rod;
+
+import com.toprakeker.unstableweapons.UnstableWeaponsPlugin;
+import com.toprakeker.unstableweapons.common.ArsenalIds;
+import com.toprakeker.unstableweapons.common.weapon.WeaponInfo;
+import com.toprakeker.unstableweapons.core.ArsenalState;
+import com.toprakeker.unstableweapons.core.ItemData;
+import com.toprakeker.unstableweapons.weapon.FireRequest;
+import com.toprakeker.unstableweapons.weapon.Weapon;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.player.PlayerFishEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+
+/**
+ * Entry point of every use of our items. Fishing rods: PlayerFishEvent -> active {@link RodMode} (THE hook for
+ * vanilla / unstable rods). USE-trigger items (railgun crossbow): PlayerInteractEvent, fired here.
+ */
+public final class RodHandler implements Listener {
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onFish(PlayerFishEvent event) {
+        Player player = event.getPlayer();
+        EquipmentSlot hand = event.getHand() != null ? event.getHand() : EquipmentSlot.HAND;
+        ItemStack stack = player.getInventory().getItem(hand);
+        Weapon w = weaponRod(stack);
+        if (w == null) { // the event hand can be unknown for reel states: check both hands
+            hand = EquipmentSlot.HAND;
+            stack = player.getInventory().getItemInMainHand();
+            w = weaponRod(stack);
+            if (w == null) {
+                hand = EquipmentSlot.OFF_HAND;
+                stack = player.getInventory().getItemInOffHand();
+                w = weaponRod(stack);
+            }
+        }
+        if (w == null) return;
+        ItemData.Snapshot data = ItemData.read(stack);
+        String uuid = data.getString(ArsenalIds.ITEM_UUID);
+        if (uuid == null) return;
+        UnstableWeaponsPlugin.get().rodModes().current().onFish(event, new RodUse(player, hand, stack, w, data, uuid));
+    }
+
+    private static Weapon weaponRod(ItemStack stack) {
+        if (stack == null || stack.getType() != Material.FISHING_ROD) return null;
+        Weapon w = UnstableWeaponsPlugin.get().weapons().get(ItemData.weaponId(stack));
+        return w != null && w.info().item() == WeaponInfo.ItemBase.FISHING_ROD ? w : null;
+    }
+
+    /** Railgun (TOS): consumed at once, fires after its delay setting. */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onInteract(PlayerInteractEvent event) {
+        if (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+        ItemStack stack = event.getItem();
+        Weapon w = UnstableWeaponsPlugin.get().weapons().get(ItemData.weaponId(stack));
+        if (w == null || w.info().trigger() != WeaponInfo.Trigger.USE) return;
+        EquipmentSlot hand = event.getHand() == EquipmentSlot.OFF_HAND ? EquipmentSlot.OFF_HAND : EquipmentSlot.HAND;
+        event.setUseItemInHand(Event.Result.DENY);
+        event.setUseInteractedBlock(Event.Result.DENY);
+        event.setCancelled(true);
+        Player player = event.getPlayer();
+        ItemData.Snapshot data = ItemData.read(stack);
+        String uuid = data.getString(ArsenalIds.ITEM_UUID);
+        ArsenalState state = UnstableWeaponsPlugin.get().state();
+        if (state.isBurned(uuid)) {
+            VanillaRodMode.destroy(player, hand);
+            return;
+        }
+        state.burn(uuid);
+        VanillaRodMode.destroy(player, hand);
+        var weapons = UnstableWeaponsPlugin.get().weapons();
+        var b = player.getLocation().getBlock();
+        weapons.fire(w, new FireRequest(player.getWorld(), b.getX(), b.getY(), b.getZ(),
+                player.getEyeLocation().toVector(), player, weapons.settingsFor(w, data), data, FireRequest.Source.ITEM));
+    }
+}

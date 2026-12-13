@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "unstableweapons",
+  "version": "${version}",
+  "name": "Unstable Weapons",
+  "description": "Orbital weapons on fishing rods and commands: nuke, stab, wolf, stasis, railgun and the wither cannon (Tovek Orbital Strike + Orbital Wither Cannon in one mod).",
+  "authors": ["Toprak Eker"],
+  "license": "CC-BY-NC-SA-4.0",
+  "environment": "*",
+  "entrypoints": { "main": ["com.toprakeker.unstableweapons.UnstableWeapons"] },
+  "mixins": ["unstableweapons.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

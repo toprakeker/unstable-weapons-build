@@ -1,0 +1,50 @@
+package com.toprakeker.unstableweapons.common.wither;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.toprakeker.unstableweapons.common.pattern.Patterns;
+import java.util.List;
+import java.util.SplittableRandom;
+import org.junit.jupiter.api.Test;
+
+class WitherTypeTest {
+
+    @Test
+    void defaultIsDeterministicAndHasTheExtraBlast() {
+        WitherType t = Patterns.WITHERS.get("default");
+        List<DomePath.Lane> a = t.lanes(1500, 55, new SplittableRandom(1));
+        List<DomePath.Lane> b = t.lanes(1500, 55, new SplittableRandom(999));
+        assertEquals(a, b, "no randomness in the default salvo");
+        assertEquals(DomePath.lanes(1500, 55), a);
+        assertTrue(t.extraBlast());
+    }
+
+    @Test
+    void scatterKeepsEveryRingButRandomisesAzimuths() {
+        WitherType t = Patterns.WITHERS.get("scatter");
+        assertFalse(t.extraBlast(), "scatter uses plain vanilla skull explosions");
+        List<DomePath.Lane> even = DomePath.lanes(1500, 55);
+        List<DomePath.Lane> s1 = t.lanes(1500, 55, new SplittableRandom(1));
+        List<DomePath.Lane> s2 = t.lanes(1500, 55, new SplittableRandom(2));
+        assertEquals(even.size(), s1.size());
+        assertNotEquals(s1, s2);
+        int moved = 0;
+        for (int i = 0; i < even.size(); i++) {
+            DomePath.Lane e = even.get(i), s = s1.get(i);
+            assertEquals(e.y(), s.y(), 1e-12, "polar angle (ring) unchanged");
+            assertEquals(1.0, s.x() * s.x() + s.y() * s.y() + s.z() * s.z(), 1e-9, "unit direction");
+            if (Math.abs(e.x() - s.x()) > 1e-6 || Math.abs(e.z() - s.z()) > 1e-6) moved++;
+        }
+        assertEquals(0.0, s1.get(0).x(), 1e-12);
+        assertEquals(-1.0, s1.get(0).y(), 1e-12);
+        assertTrue(moved > even.size() * 0.9, "azimuths are re-rolled");
+    }
+
+    @Test
+    void paramsMatchWitherCannon108() {
+        WitherParams p = new WitherParams(10, 1500, 57, 100, 4000, 2f);
+        assertEquals(1500, p.skullsFor(57));
+        assertEquals(57 / Math.tan(Math.toRadians(55)), p.heightFor(57), 1e-9);
+        assertEquals(94, p.intervalFor(57));
+    }
+}

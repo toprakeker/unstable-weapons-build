@@ -130,7 +130,9 @@ def x11_diag(out: Path, tag: str) -> None:
     """Window tree + one root-window grab, so a black video can be told apart from a misplaced window."""
     env = dict(os.environ, DISPLAY=DISPLAY)
     with open(out / f"x11-{tag}.txt", "w") as f:
-        for cmd in (["xwininfo", "-root", "-tree"], ["xdotool", "search", "--name", "Minecraft", "getwindowgeometry"]):
+        for cmd in (["xwininfo", "-root", "-tree"], ["xdotool", "search", "--name", "Minecraft", "getwindowgeometry"],
+                    ["sh", "-c", "ls -la /tmp/.X11-unix; ps -eo pid,args | grep -E '[X]vfb|[j]ava' | cut -c1-200; "
+                     "for p in $(pgrep java); do echo \"$p: $(tr '\\0' '\\n' < /proc/$p/environ | grep -E '^(DISPLAY|WAYLAND|XDG_SESSION)')\"; done"]):
             r = subprocess.run(cmd, env=env, capture_output=True, text=True)
             f.write("$ " + " ".join(cmd) + "\n" + r.stdout + r.stderr + "\n")
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "x11grab", "-video_size", f"{W}x{H}", "-i", f"{DISPLAY}+0,0",

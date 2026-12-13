@@ -80,7 +80,9 @@ public final class ScenarioDriver implements ClientModInitializer {
             return;
         }
         if (worldTicks++ == 0) {
-            log("in world as " + player.getName().getString());
+            log("in world as " + player.getName().getString() + ", DISPLAY=" + System.getenv("DISPLAY")
+                    + ", window " + client.getWindow().getWidth() + "x" + client.getWindow().getHeight()
+                    + " fb " + client.getWindow().getFramebufferWidth() + "x" + client.getWindow().getFramebufferHeight());
             status("joined");
         }
         if (panDone < panTotal) {

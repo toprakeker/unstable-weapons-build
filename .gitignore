@@ -6,3 +6,4 @@ out/
 .idea/
 ci-out/
 __pycache__/
+*.pyc

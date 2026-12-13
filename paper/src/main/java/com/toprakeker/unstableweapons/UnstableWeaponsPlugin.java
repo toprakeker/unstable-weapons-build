@@ -1,0 +1,126 @@
+package com.toprakeker.unstableweapons;
+
+import com.toprakeker.unstableweapons.command.OConfigCommand;
+import com.toprakeker.unstableweapons.command.OrbitalCommand;
+import com.toprakeker.unstableweapons.common.TotemLockout;
+import com.toprakeker.unstableweapons.common.config.ArsenalConfig;
+import com.toprakeker.unstableweapons.core.ArsenalState;
+import com.toprakeker.unstableweapons.core.ConfigFile;
+import com.toprakeker.unstableweapons.core.ItemData;
+import com.toprakeker.unstableweapons.core.Permissions;
+import com.toprakeker.unstableweapons.death.DeathHandler;
+import com.toprakeker.unstableweapons.rod.RodHandler;
+import com.toprakeker.unstableweapons.rod.RodMode;
+import com.toprakeker.unstableweapons.rod.RodModes;
+import com.toprakeker.unstableweapons.rod.VanillaRodMode;
+import com.toprakeker.unstableweapons.weapon.CombatListener;
+import com.toprakeker.unstableweapons.weapon.NukeWeapon;
+import com.toprakeker.unstableweapons.weapon.RailgunWeapon;
+import com.toprakeker.unstableweapons.weapon.StabWeapon;
+import com.toprakeker.unstableweapons.weapon.StasisWeapon;
+import com.toprakeker.unstableweapons.weapon.WeaponRegistry;
+import com.toprakeker.unstableweapons.weapon.WitherCannonWeapon;
+import com.toprakeker.unstableweapons.weapon.WolfWeapon;
+import com.toprakeker.unstableweapons.weapon.wither.WitherCannonAccess;
+import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
+import java.util.List;
+import org.bukkit.Bukkit;
+import org.bukkit.plugin.java.JavaPlugin;
+
+/**
+ * Unstable Weapons (Paper). Wiring only; see ARCHITECTURE.md. Rod modes and weapons are registered before the
+ * config is loaded (their ids are valid setting values).
+ */
+public final class UnstableWeaponsPlugin extends JavaPlugin {
+
+    private static UnstableWeaponsPlugin instance;
+
+    private final WeaponRegistry weapons = new WeaponRegistry();
+    private final Permissions permissions = new Permissions();
+    private ConfigFile configFile;
+    private ArsenalState state;
+    private RodModes rodModes;
+
+    public static UnstableWeaponsPlugin get() {
+        return instance;
+    }
+
+    public ArsenalConfig config() {
+        return configFile.config();
+    }
+
+    public ConfigFile configFile() {
+        return configFile;
+    }
+
+    public ArsenalState state() {
+        return state;
+    }
+
+    public WeaponRegistry weapons() {
+        return weapons;
+    }
+
+    public RodModes rodModes() {
+        return rodModes;
+    }
+
+    public Permissions permissions() {
+        return permissions;
+    }
+
+    @Override
+    public void onEnable() {
+        instance = this;
+        ItemData.init(this);
+        configFile = new ConfigFile(this);
+        rodModes = new RodModes(() -> config().global().getString("rod"));
+        registerRodModes();
+        registerWeapons();
+        configFile.load();
+        state = new ArsenalState(this);
+
+        WitherCannonWeapon wither = (WitherCannonWeapon) weapons.get("wither");
+        Bukkit.getPluginManager().registerEvents(new RodHandler(), this);
+        Bukkit.getPluginManager().registerEvents(new CombatListener(), this);
+        Bukkit.getPluginManager().registerEvents(new DeathHandler(), this);
+        Bukkit.getScheduler().runTaskTimer(this, () -> {
+            TotemLockout.tick();
+            wither.tick();
+            for (RodMode m : rodModes.all()) m.tick();
+        }, 1L, 1L);
+        Bukkit.getScheduler().runTaskTimer(this, state::flush, 20L, 20L);
+        getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
+            event.registrar().register(OrbitalCommand.build().build(), "Unstable Weapons orbital weapons", List.of());
+            event.registrar().register(OConfigCommand.build().build(), "Unstable Weapons global config", List.of());
+        });
+        com.toprakeker.unstableweapons.debug.TraceRecorder.enableIfRequested(this);
+        CombatListener.cleanOrphans();
+        rodModes.all().forEach(RodMode::onEnable);
+        getLogger().info("Unstable Weapons ready: weapons " + weapons.ids() + ", rod modes "
+                + rodModes.all().stream().map(RodMode::id).toList() + ", rod mode '" + rodModes.current().id() + "'");
+    }
+
+    @Override
+    public void onDisable() {
+        if (rodModes != null) rodModes.all().forEach(RodMode::onDisable);
+        Bukkit.getScheduler().cancelTasks(this);
+        if (weapons.get("wither") instanceof WitherCannonWeapon w) w.stopAll();
+        WitherCannonAccess.LIVE.clear();
+        WitherCannonAccess.LANE.clear();
+        if (state != null) state.flush();
+    }
+
+    private void registerRodModes() {
+        rodModes.register(new VanillaRodMode());
+    }
+
+    private void registerWeapons() {
+        weapons.register(new NukeWeapon());
+        weapons.register(new StabWeapon());
+        weapons.register(new WolfWeapon());
+        weapons.register(new StasisWeapon());
+        weapons.register(new RailgunWeapon());
+        weapons.register(new WitherCannonWeapon());
+    }
+}
