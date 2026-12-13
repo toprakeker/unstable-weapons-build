@@ -34,5 +34,7 @@
 # name the private hosts it guards against)
 + /tools/
 + /tools/build-mirror/***
+# real-player QA tests (mineflayer bots), run by .github/workflows/player-tests.yml
++ /tools/qa/***
 
 - *

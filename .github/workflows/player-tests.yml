@@ -1,0 +1,65 @@
+name: player-tests
+
+# Called by ci.yml. Real players (mineflayer bots, tools/qa/bots.js) on a fresh Fabric and a fresh Paper 1.21.11
+# server: every global (/oconfig) system end to end (tools/qa/globals_test.py) and, once it exists, the whole
+# /orbital + /oconfig command tree (tools/qa/command_tree.py). Results: artifact player-tests-<platform>.
+
+on:
+  workflow_call:
+
+jobs:
+  players:
+    name: players ${{ matrix.platform }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [fabric, paper]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/uw-ci
+          key: uw-server-jars-1.21.11-${{ matrix.platform }}-v1
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: jars
+          path: dist
+
+      - name: Bots (mineflayer)
+        run: npm install --prefix "$HOME/.cache/uw-qa-bot" mineflayer@4 --no-audit --no-fund
+
+      - name: Globals with real players
+        env:
+          QA_CI: "1"
+        run: |
+          export QA_NODE_PATH="$HOME/.cache/uw-qa-bot/node_modules"
+          mkdir -p ci-out/players
+          python3 -u tools/qa/globals_test.py "${{ matrix.platform }}" dist 25565 --out "ci-out/players/globals-${{ matrix.platform }}.json"
+
+      - name: Command tree
+        if: always() && hashFiles('tools/qa/command_tree.py') != ''
+        env:
+          QA_CI: "1"
+        run: |
+          export QA_NODE_PATH="$HOME/.cache/uw-qa-bot/node_modules"
+          python3 -u tools/qa/command_tree.py "${{ matrix.platform }}" dist 25565 --out "ci-out/players/tree-${{ matrix.platform }}.json"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: player-tests-${{ matrix.platform }}
+          path: ci-out/players/
+          if-no-files-found: ignore

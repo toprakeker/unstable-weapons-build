@@ -52,6 +52,9 @@ def main() -> int:
 
     sdir = Path(mc.CACHE.parent / f"uw-server-{a.platform}")
     cmd = mc.prepare_server(a.platform, sdir, Path(a.jars), view_distance=4)
+    if a.platform == "fabric":  # extra server mods a variant needs (e.g. Carpet fake players), see ci/README.md
+        for m in {m["file"]: m for v in tests for m in v.get("server_mods", [])}.values():
+            shutil.copy(mc.download(m["url"], mc.CACHE / m["file"], m.get("sha256")), sdir / "mods")
     srv = mc.Server(sdir, cmd)
     results = []
     failed = False
@@ -74,6 +77,9 @@ def main() -> int:
                 res["checks"].append({"check": "ground present before fire", "ok": False})
                 res["ok"] = False
             for c in st.get("setup", []) + st["run"]:
+                if c.startswith("sleep "):  # pseudo command: wait N seconds (fake players spawning, chunks)
+                    time.sleep(float(c.split()[1]))
+                    continue
                 srv.send(mc.fill(c, target))
             for e in st.get("expect", []):
                 q = mc.fill(e["run"], target)
@@ -93,6 +99,8 @@ def main() -> int:
                 print(f"  {'PASS' if ok else 'FAIL'} {q} -> {best} (need {need})", flush=True)
                 res["ok"] &= ok
             time.sleep(st.get("settle_s", 5))
+            for c in st.get("teardown", []):  # put back global settings the test changed
+                srv.send(mc.fill(c, target))
             srv.send(f"forceload remove {x - 96} -96 {x + 96} 96")
             results.append(res)
             failed |= not res["ok"]

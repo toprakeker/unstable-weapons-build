@@ -85,11 +85,14 @@ commit as the feature. Run `python3 ci/plan.py --list` to validate. Fields (defa
 | `pre_ticks`, `effect_ticks` | game ticks recorded before firing / after firing (clip = sum / 20 s, 10-60 s) |
 | `slowdown` | the scene runs at `/tick rate 20/slowdown` and the video is sped back up, so software rendering keeps up; 4 is normal, 8 for thousands of entities |
 | `caption` | optional second caption line |
-| `server_test` | `platforms` (default fabric+paper), `setup`, `run` (fire commands), `expect` list of `execute if ...` tests polled until `min` (default 1) within `within_s` |
+| `server_test` | `platforms` (default fabric+paper), `setup`, `run` (fire commands), `expect` list of `execute if ...` tests polled until `min` (default 1) within `within_s`, `teardown` (commands after the checks: put back global settings the test changed) |
+| `server_mods` | extra Fabric server mods for this variant's server (video) / the Fabric server-test server: `[{"file", "url", "sha256"}]`, e.g. Carpet for fake players (`player X spawn`, `player X use once`) |
 
 Camera choice: `oblique`/`fixed` render from an invisible `item_display` named `uw_cam` (cinematic, steady), but
 vanilla never draws the local player unless the camera is on it, so the shooter is invisible there. Use
 `mode: player` + `perspective: back` when the player is the effect (wolves around the player, stasis teleport).
+
+`setup` (video and server test) may contain the pseudo command `sleep <seconds>` (e.g. after spawning fake players).
 
 Placeholders: `{x} {y} {z}` = target block (videos: 0 56 0, top of the flat world; server tests: one spot per
 variant), offsets like `{x+5}` / `{y-3}`, `{player}` = the CI player `CIBot` (op, offline account).

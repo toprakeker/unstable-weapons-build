@@ -212,6 +212,8 @@ def main() -> int:
         # server
         sdir = work / "server"
         srv = mc.Server(sdir, mc.prepare_server("fabric", sdir, Path(a.jars), view_distance=10))
+        for m in v.get("server_mods", []):  # e.g. Carpet for a fake player in the scene
+            shutil.copy(mc.download(m["url"], mc.CACHE / m["file"], m.get("sha256")), sdir / "mods")
         srv.start()
         for c in mc.WORLD_SETUP:
             srv.send(c)
@@ -219,6 +221,9 @@ def main() -> int:
         srv.send(f"forceload add {TARGET[0] - 64} {TARGET[2] - 64} {TARGET[0] + 64} {TARGET[2] + 64}")
         time.sleep(10)  # forceloaded chunks must exist before `fill`/`summon`
         for c in v.get("setup", []):
+            if c.startswith("sleep "):  # pseudo command, as in server_test.py
+                time.sleep(float(c.split()[1]))
+                continue
             srv.send(mc.fill(c, TARGET))
         # display
         procs["xvfb"] = subprocess.Popen(["Xvfb", DISPLAY, "-screen", "0", f"{W}x{H}x24", "-nolisten", "tcp",
