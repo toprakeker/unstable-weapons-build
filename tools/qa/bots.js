@@ -3,6 +3,7 @@
 //        {"op": "look", "name": "A", "pos": [x, y, z]} | {"op": "use", "name": "A"} | {"op": "slot", "name": "A", "n": 0}
 //        {"op": "quit", "name": "A"} | {"op": "state", "name": "A"} | {"op": "respawn", "name": "A"}
 //        {"op": "tree", "name": "A"} (the command graph the server sent) | {"op": "tab", "name": "A", "text": "/orbital "}
+//        {"op": "window", "name": "A"} (open window: title + named slots) | {"op": "inv", "name": "A"} (own items + names/lore)
 //   out: {"ev": "spawn"|"msg"|"actionbar"|"death"|"kicked"|"end"|"sound"|"state"|"error", "name": ..., ...}
 // Works against Fabric and Paper 1.21.11 servers in offline mode. Needs `npm install mineflayer` (NODE_PATH).
 const mineflayer = require('mineflayer');
@@ -30,6 +31,42 @@ function join(name, host, port) {
   bot.on('error', (e) => out({ ev: 'error', name, error: String(e) }));
   bot.on('soundEffectHeard', (sound, pos) => out({ ev: 'sound', name, sound: String(sound && sound.name || sound), pos }));
   bot.on('hardcodedSoundEffectHeard', (id, cat, pos) => out({ ev: 'sound', name, sound: 'id:' + id, pos }));
+}
+
+// Plain text of a chat component in any shape mineflayer hands out (JSON string, parsed object, NBT-ish object).
+function plain(v) {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'string') {
+    const t = v.trim();
+    if (t.startsWith('{') || t.startsWith('[') || t.startsWith('"')) { try { return plain(JSON.parse(t)); } catch (e) { return v; } }
+    return v;
+  }
+  if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+  if (Array.isArray(v)) return v.map(plain).join('');
+  if (typeof v === 'object') {
+    if (v.type !== undefined && v.value !== undefined && Object.keys(v).length <= 2) return plain(v.value); // nbt tag
+    let s = '';
+    if (v.text !== undefined) s += plain(v.text);
+    if (v[''] !== undefined) s += plain(v['']);
+    if (v.extra !== undefined) s += plain(v.extra);
+    if (v.translate !== undefined && !s) s += plain(v.translate);
+    return s;
+  }
+  return String(v);
+}
+
+function itemInfo(it, slot) {
+  let label = '';
+  let lore = [];
+  try { label = plain(it.customName); } catch (e) { label = ''; }
+  try { lore = (it.customLore || []).map(plain); } catch (e) { lore = []; }
+  if (it.components) {
+    for (const c of it.components) {
+      if (c.type === 'custom_name' && !label) label = plain(c.data);
+      if (c.type === 'lore' && !lore.length) lore = (c.data || []).map(plain);
+    }
+  }
+  return { slot, item: it.name, count: it.count, label: label || it.displayName, lore };
 }
 
 function state(name) {
@@ -84,6 +121,20 @@ rl.on('line', async (line) => {
         break;
       }
       case 'close': if (b.currentWindow) b.closeWindow(b.currentWindow); out({ ev: 'closed', name: c.name }); break;
+      case 'window': { // the open window (chest menus): title + every item in the window's own slots
+        const w = b.currentWindow;
+        if (!w) { out({ ev: 'window', name: c.name, open: false }); break; }
+        const slots = [];
+        for (let i = 0; i < w.inventoryStart; i++) if (w.slots[i]) slots.push(itemInfo(w.slots[i], i));
+        out({ ev: 'window', name: c.name, open: true, id: w.id, title: plain(w.title), size: w.inventoryStart, slots });
+        break;
+      }
+      case 'inv': { // the bot's own inventory with item names and lore
+        const items = [];
+        b.inventory.slots.forEach((it, i) => { if (it) items.push(itemInfo(it, i)); });
+        out({ ev: 'inv', name: c.name, items, cursor: b.inventory.cursorItem ? itemInfo(b.inventory.cursorItem, -1) : null });
+        break;
+      }
       case 'exit': Object.values(bots).forEach((x) => x.quit()); setTimeout(() => process.exit(0), 500); break;
       default: out({ ev: 'error', error: 'unknown op ' + c.op });
     }

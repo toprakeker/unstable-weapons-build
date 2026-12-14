@@ -35,7 +35,8 @@ import java.nio.file.StandardOpenOption;
  *   <li>{@code mark value} – write a line to the status file; {@code sync value} – write it and wait for
  *       {@code ack-<value>} from the orchestrator (used for record/stop)</li>
  *   <li>{@code use_block} – right click the block in the crosshair; {@code click_slot slot [button] [type]} – click a
- *       slot of the open screen (type: PICKUP, QUICK_MOVE, SWAP, ...); {@code close_screen}</li>
+ *       slot of the open screen (type: PICKUP, QUICK_MOVE, SWAP, ...); {@code click_name value [button] [type]} – click
+ *       the slot whose item is named {@code value} (chest menus); {@code close_screen}</li>
  *   <li>{@code quit} – leave and close the game</li>
  * </ul>
  * Every step is logged with the prefix {@code [uw-ci]}.
@@ -298,6 +299,28 @@ public final class ScenarioDriver implements ClientModInitializer {
                 client.interactionManager.clickSlot(handler.syncId, s.get("slot").getAsInt(),
                         s.has("button") ? s.get("button").getAsInt() : 0, type, player);
                 log("click_slot " + s.get("slot").getAsInt() + " " + type + " in " + handler.getClass().getSimpleName());
+            }
+            case "click_name" -> { // click the slot of the open screen whose item is named `value` (chest menus)
+                if (client.interactionManager == null) return;
+                var handler = player.currentScreenHandler;
+                String want = s.get("value").getAsString();
+                int found = -1;
+                for (int i = 0; i < handler.slots.size(); i++) {
+                    var sl = handler.slots.get(i);
+                    if (sl.inventory == player.getInventory()) continue;
+                    if (!sl.getStack().isEmpty() && sl.getStack().getName().getString().equals(want)) {
+                        found = i;
+                        break;
+                    }
+                }
+                if (found < 0) {
+                    log("click_name: no '" + want + "' in " + handler.getClass().getSimpleName());
+                    status("error click_name " + want);
+                    return;
+                }
+                var type = net.minecraft.screen.slot.SlotActionType.valueOf(s.has("type") ? s.get("type").getAsString() : "PICKUP");
+                client.interactionManager.clickSlot(handler.syncId, found, s.has("button") ? s.get("button").getAsInt() : 0, type, player);
+                log("click_name '" + want + "' = slot " + found + " " + type);
             }
             case "close_screen" -> {
                 player.closeHandledScreen();

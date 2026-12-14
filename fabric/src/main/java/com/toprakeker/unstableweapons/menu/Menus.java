@@ -161,6 +161,9 @@ public final class Menus {
     public static String clickByName(ServerPlayerEntity p, String name, Click c) {
         Open o = OPEN.get(p.getUuid());
         if (o == null || o.session.last() == null) return "no menu open";
+        // a click earlier in this tick: draw its page now, so this click hits what the player would see
+        if (DIRTY.remove(p.getUuid()) && !o.session.closed()) render(p, o);
+        if (o.session.closed()) return "menu closed";
         Page page = o.session.last();
         int slot = page.find(name);
         if (slot < 0) slot = page.findPrefix(name);
