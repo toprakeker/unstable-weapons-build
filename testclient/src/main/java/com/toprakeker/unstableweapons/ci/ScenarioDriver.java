@@ -312,6 +312,14 @@ public final class ScenarioDriver implements ClientModInitializer {
         player.setPitch(pitch);
         player.setHeadYaw(yaw);
         player.setBodyYaw(yaw);
+        // While the cinematic camera entity is active the client sends no movement packets for the player
+        // (ClientPlayerEntity only does when it is the camera), so the server would keep the old look direction:
+        // send the new rotation explicitly (rods cast / crosshair aim follow it).
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.getCameraEntity() != player && player.networkHandler != null) {
+            player.networkHandler.sendPacket(new net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket.LookAndOnGround(
+                    yaw, pitch, player.isOnGround(), player.horizontalCollision));
+        }
     }
 
     /** Chunk meshes done? Looked up by name so a mapping rename only costs the timeout, not the build. */

@@ -10,6 +10,7 @@ Tests (each prints PASS/FAIL):
             full server restart -> fire the last; the 2-use rod breaks on its second shot
   infinite  give ... true: never breaks
   vanilla   /oconfig rod vanilla: fires at the crosshair, one bobber per player
+  weapons   nuke, wither, wolf, stasis, boss, thorns, mafia rods each fire at their own bobber (if registered)
   commands  link (+ thorns/stasis linked data), personal displayName / feedback, durability=N, presets
             save/apply/remove/list, settings list/reset, rods list/count/arm/fire/clear, trust/untrust/list
             (non-op refused, trusted allowed, permissions + /oconfig still refused)
@@ -106,12 +107,12 @@ def cast(c, slot, x, z, up=4):
     c.use(P, 3.5)  # flight + landing
 
 
-def reel(c, slot, look=(0, STAND, 40)):
+def reel(c, slot, look=(0, STAND, 40), weapon="stab"):
     c.slot(P, slot)
     c.look(P, *look)  # look somewhere else: the strike must follow the bobber, not the crosshair
     m = c.s.mark()
     c.use(P, 0.3)
-    return c.fired(m)
+    return c.fired(m, weapon)
 
 
 def prep(c, mode="creative"):
@@ -278,6 +279,7 @@ def t_commands(c):
     # personal displayName + durability + feedback
     c.chat(P, "/orbital settings displayName stab Doom Stick")
     s.send(f"clear {P}")
+    time.sleep(0.6)
     m = c.b.mark()
     c.chat(P, f"/orbital give {P} stab 1 durability=3")
     r.check("commands: give uses the personal display name and a durability=3 override",
@@ -375,6 +377,39 @@ def t_commands(c):
     c.b.send(op="quit", name=T)
 
 
+def t_weapons(c):
+    """Every rod weapon fires through the unstable mode at its own bobber (wither, wolf, stasis, boss, thorns, nuke)."""
+    r, s = c.r, c.s
+    prep(c)
+    s.send("difficulty easy")
+    have = set()
+    cases = [("nuke", "nuke 1 nuke.size=1"), ("wither", "wither 1 shots=1 radius=12"), ("wolf", "wolf 1 amount=3"),
+             ("stasis", "stasis"), ("boss", "boss 1 amount=1"), ("thorns", f"thorns {P} 1"), ("mafia", "mafia 1")]
+    spots = [(12, 12), (-12, 12), (12, -12), (-12, -12), (0, 14), (14, 0), (-14, 0)]
+    for (wid, args), (x, z) in zip(cases, spots):
+        s.send(f"clear {P}")
+        time.sleep(0.6)  # console commands run after the player's packets of the same tick: clear first, then give
+        m = c.b.mark()
+        c.chat(P, f"/orbital give {P} {args}")
+        texts = [e.get("text") or "" for e in c.b.events[m:] if e.get("name") == P]
+        if any("Unknown weapon" in t for t in texts):
+            print(f"  SKIP weapons: {wid} is not registered on this build", flush=True)
+            continue
+        have.add(wid)
+        s.send(f"tp {P} 0.5 {STAND} 0.5")
+        time.sleep(0.5)
+        cast(c, 0, x, z)
+        rows = [row for row in c.rods_list() if row[1] == wid]
+        if not r.check(f"weapons: {wid} rod armed", len(rows) == 1, str(rows)):
+            continue
+        bob = rows[0][2:]
+        f = reel(c, 0, weapon=wid)
+        r.check(f"weapons: {wid} fires at its own bobber", f is not None and near(f, bob, 2), f"fired={f} bobber={bob}")
+        time.sleep(1)
+        s.send("kill @e[type=!minecraft:player]")
+    r.check("weapons: at least nuke, wither, wolf, stasis tested", {"nuke", "wither", "wolf", "stasis"} <= have, str(sorted(have)))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("platform", choices=["fabric", "paper"])
@@ -421,7 +456,8 @@ def main():
         time.sleep(1)
         only = set(x for x in a.only.split(",") if x)
         tests = [("multi", lambda: t_multi(c)), ("infinite", lambda: t_infinite(c)), ("vanilla", lambda: t_vanilla(c)),
-                 ("commands", lambda: t_commands(c)), ("persist", lambda: t_persist(c, restart))]
+                 ("commands", lambda: t_commands(c)), ("weapons", lambda: t_weapons(c)),
+                 ("persist", lambda: t_persist(c, restart))]
         for name, fn in tests:
             if only and name not in only:
                 continue

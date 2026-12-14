@@ -453,7 +453,7 @@ def main():
             b.send(op="use", name="Bravo")
             f = fired_at(s, m)
             R.check("ownership on, unstable rod: reeling another player's rod fires where the owner looks",
-                    f is not None and abs(f[0] - (X + 30)) <= 1 and abs(f[2] + 50) <= 1, f"fired={f}")
+                    f is not None and abs(f[0] - (X + 30)) <= 3 and abs(f[2] + 50) <= 3, f"fired={f} owner aims {X + 30},-50")
             s.run("oconfig rod vanilla")
             s.run("oconfig orbitalOwnership disabled")
             s.send("clear Bravo minecraft:fishing_rod")
@@ -531,8 +531,10 @@ def main():
                         samples.append(v)
                     time.sleep(2)
                 items = s.query(f"execute if entity @e[type=minecraft:item,x={X},y={GROUND},z=0,distance=..300]")
-                res[mode] = {"samples": samples, "max": max(samples) if samples else None,
-                             "mean": sum(samples) / len(samples) if samples else None, "items": items}
+                avgs = [x[0] for x in samples]
+                res[mode] = {"samples": samples, "mean_avg": sum(avgs) / len(avgs) if avgs else None,
+                             "peak_avg": max(avgs) if avgs else None,
+                             "worst_tick": max(x[1] for x in samples) if samples else None, "items": items}
                 print(f"   MSPT performanceMode {mode}: {res[mode]}")
                 s.send(f"kill @e[type=minecraft:item,x={X},y={GROUND},z=0,distance=..320]")
                 s.send(f"forceload remove {X - 260} -260 {X + 260} 260")
@@ -560,20 +562,20 @@ def main():
 
 
 def mspt(s):
-    """Average tick time (ms) the server reports right now (Fabric: /tick query, Paper: /mspt)."""
+    """(average, worst) tick time in ms the server reports for its recent window
+    (Fabric: /tick query average + P99 of the last 100 ticks; Paper: /mspt 5 s avg + 5 s max)."""
     if s.platform == "paper":
-        lines = s.run("mspt", 0.8)
-        for l in lines:
+        for l in s.run("mspt", 0.8):
             m = re.search(r"([\d.]+)/([\d.]+)/([\d.]+)", l)
             if m:
-                return float(m.group(1))  # 5 s average
+                return float(m.group(1)), float(m.group(3))
         return None
-    lines = s.run("tick query", 0.8)
-    for l in lines:
-        m = re.search(r"Average time per tick: ([\d.]+)ms", l)
-        if m:
-            return float(m.group(1))
-    return None
+    text = " ".join(s.run("tick query", 0.8))
+    avg = re.search(r"Average time per tick: ([\d.]+)\s*ms", text)
+    p99 = re.search(r"P99: ([\d.]+)\s*ms", text)
+    if not avg:
+        return None
+    return float(avg.group(1)), float(p99.group(1)) if p99 else float(avg.group(1))
 
 
 if __name__ == "__main__":

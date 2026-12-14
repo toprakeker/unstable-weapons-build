@@ -281,7 +281,8 @@ def main():
                 bcmd = " ".join(bt)
                 if free_text.match(bcmd):
                     continue
-                out = run(bcmd)
+                # from the console itself: inside `execute as ... run` vanilla swallows selector errors of the fork
+                out = run(bcmd, as_player=not bad.startswith("NoSuch"))
                 text = "\n".join(out)
                 if ERR_INTERNAL.search(text):
                     record("bad", bcmd, False, "internal error on a bad value", out)
