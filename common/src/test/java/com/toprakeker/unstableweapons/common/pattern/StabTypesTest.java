@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 class StabTypesTest {
 
     /** Orbital+ timing (one column every 2 ticks), which the layout tests compare against. */
-    private static final StabParams ORBITAL_PLUS_RATE = new StabParams(4, 0, LayoutStab.COLUMN_GAP, 1);
+    private static final StabParams ORBITAL_PLUS_RATE = new StabParams(4, 4, 0, LayoutStab.COLUMN_GAP, 1);
 
     private static List<StabColumn> cols(String type) {
         return Patterns.STABS.get(type).columns(ORBITAL_PLUS_RATE);
@@ -31,38 +31,43 @@ class StabTypesTest {
     }
 
     @Test
-    void defaultRateStartsEveryShapeInAQuickBurst() {
-        StabParams p = new StabParams(4, 0);
-        assertEquals(1, p.columnInterval());
-        assertEquals(5, p.columnsPerTick());
+    void defaultRateStartsColumnsOneAfterAnother() {
+        StabParams p = StabParams.defaults(0);
+        assertEquals(2, p.columnInterval());
+        assertEquals(1, p.columnsPerTick());
         for (String id : Patterns.STABS.ids()) {
             List<StabColumn> c = Patterns.STABS.get(id).columns(p);
-            for (int i = 0; i < c.size(); i++) assertEquals(i / 5, c.get(i).delayTicks(), id + " column " + i);
-            assertTrue(c.get(c.size() - 1).delayTicks() <= 60, id + ": every column started within 3 s");
+            for (int i = 0; i < c.size(); i++) assertEquals(2 * i, c.get(i).delayTicks(), id + " column " + i);
         }
-        assertEquals(52, Patterns.STABS.get("spiral").columns(p).get(260).delayTicks(), "261 columns: 2.6 s");
-        List<StabColumn> all = Patterns.STABS.get("circle").columns(new StabParams(4, 0, 0, 1));
+        assertEquals(520, Patterns.STABS.get("spiral").columns(p).get(260).delayTicks(), "261 columns: 26 s at least");
+        List<StabColumn> all = Patterns.STABS.get("circle").columns(new StabParams(4, 2, 0, 0, 1));
         assertTrue(all.stream().allMatch(c -> c.delayTicks() == 0), "interval 0 = all columns at once");
-        List<StabColumn> slow = Patterns.STABS.get("square").columns(new StabParams(4, 0, 5, 3));
-        assertEquals(List.of(0, 0, 0, 5, 5, 5, 10), slow.stream().limit(7).map(StabColumn::delayTicks).toList());
+        List<StabColumn> fast = Patterns.STABS.get("square").columns(new StabParams(4, 2, 0, 5, 3));
+        assertEquals(List.of(0, 0, 0, 5, 5, 5, 10), fast.stream().limit(7).map(StabColumn::delayTicks).toList());
     }
 
     @Test
-    void everyShapedColumnIsADefaultStabColumn() {
-        for (StabParams p : List.of(new StabParams(4, 0), new StabParams(7, 12), new StabParams(1, 0, 3, 2))) {
-            StabColumn ref = Patterns.STABS.get("default").columns(p).get(0);
+    void shapedColumnsUseTheShapeTntPerLevelTheSingleStabKeepsItsOwn() {
+        for (StabParams p : List.of(StabParams.defaults(0), new StabParams(7, 3, 12, 2, 1),
+                new StabParams(1, 1, 0, 3, 2))) {
+            assertEquals(List.of(new StabColumn(0, 0, p.perBlock(), 0)), Patterns.STABS.get("default").columns(p));
             for (String id : Patterns.STABS.ids()) {
+                if (id.equals("default")) continue;
                 for (StabColumn c : Patterns.STABS.get(id).columns(p)) {
-                    assertEquals(ref.perBlock(), c.perBlock(), id + ": same TNT per level as the default stab");
+                    assertEquals(p.shapePerBlock(), c.perBlock(), id + ": stab.shapeTntPerBlock TNT per level");
                 }
             }
         }
         var osc = com.toprakeker.unstableweapons.common.config.ArsenalSchemas.SYSTEMS.get("osc").create();
         assertEquals(0, osc.getInt("stab.depth"), "default depth: the whole column, down to bedrock");
-        assertEquals(4, osc.getInt("stab.tntPerBlock"));
+        assertEquals(4, osc.getInt("stab.tntPerBlock"), "the single stab is unchanged");
+        assertEquals(2, osc.getInt(OscPatternSettings.STAB_SHAPE_TNT_PER_BLOCK), "shaped columns: half of it");
         assertEquals(4.0, osc.getDouble(OscPatternSettings.POWER));
         assertEquals(StabParams.DEFAULT_COLUMN_INTERVAL, osc.getInt(OscPatternSettings.STAB_COLUMN_INTERVAL));
         assertEquals(StabParams.DEFAULT_COLUMNS_PER_TICK, osc.getInt(OscPatternSettings.STAB_COLUMNS_PER_TICK));
+        assertNull(osc.set(OscPatternSettings.STAB_SHAPE_TNT_PER_BLOCK, "4"), "configurable");
+        assertEquals(4, osc.getInt(OscPatternSettings.STAB_SHAPE_TNT_PER_BLOCK));
+        assertNotNull(osc.set(OscPatternSettings.STAB_SHAPE_TNT_PER_BLOCK, "0"), "at least 1");
     }
 
     @Test
@@ -191,6 +196,27 @@ class StabTypesTest {
             assertEquals(d1, d2, 1e-6);
         }
         assertEquals(520, c.get(260).delayTicks(), "last column t0+532 in Orbital+");
+    }
+
+    @Test
+    void wholeColumnsKeepTheirSpacingWhenTheScheduleSlips() {
+        List<String> log = new ArrayList<>();
+        StabQueue q = new StabQueue();
+        for (int i = 0; i < 4; i++) q.add(2L * i, new FakeColumn("c" + i, 1, log), 0, true); // due 0, 2, 4, 6
+        assertEquals(4, q.tick(0, 0, true));
+        assertEquals(0, q.tick(1, 0, true));
+        for (int t = 2; t < 7; t++) assertEquals(0, q.tick(t, 0, false), "time debt: c1 waits");
+        assertEquals(5, q.slip());
+        assertEquals(4, q.tick(7, 0, true), "c1 goes once the debt is paid");
+        assertEquals(List.of("c0100", "c1100"), log);
+        assertEquals(0, q.tick(8, 0, true), "c2 does not pile up: still 2 ticks after c1");
+        assertEquals(4, q.tick(9, 0, true));
+        assertEquals(0, q.tick(10, 0, true));
+        assertEquals(4, q.tick(11, 0, true));
+        assertFalse(q.busy());
+        q.add(12, new FakeColumn("n", 1, log), 0, true);
+        assertEquals(0, q.slip(), "a new strike on an idle queue starts on time");
+        assertEquals(4, q.tick(12, 0, true));
     }
 
     @Test

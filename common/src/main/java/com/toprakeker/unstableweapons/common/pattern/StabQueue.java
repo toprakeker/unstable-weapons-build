@@ -15,10 +15,12 @@ import java.util.List;
  * one tick, exactly like the default stab, so each column of a shape digs the same shaft a default stab digs there.
  * They are never split. All due columns start together (a shaped stab starts {@code stab.columnsPerTick} columns
  * every {@code stab.columnInterval} ticks) as long as they fit the column's {@code cap} (the
- * {@code stab.maxTntPerTick} safety cap; the first column of a tick always goes). Safety net: while the server still
+ * {@code stab.maxTntPerTick} safety cap; the first column of a tick always goes). Pacing: while the server still
  * pays back the excess of ticks slower than {@code stab.targetMspt} ({@code atomicReady} false, see
- * {@link StabBudget#atomicReady()}), due columns wait, at most {@value #MAX_ATOMIC_WAIT} ticks, so a strike always
- * progresses on a busy server.
+ * {@link StabBudget#atomicReady()}), due columns wait, at most {@value #MAX_ATOMIC_WAIT} ticks each, so a strike
+ * always progresses on a busy server. Every tick a due column waits (for the time debt or the cap), the whole
+ * schedule slips by one tick: the columns behind it keep their spacing instead of piling up and going off together
+ * once the server has caught up.
  *
  * <p>Non-atomic columns are spawned top-down level by level, as many whole levels per tick as the TNT budget allows
  * (the first level of a tick always goes). Pure Java; the platforms implement {@link Column}.
@@ -26,7 +28,7 @@ import java.util.List;
 public final class StabQueue {
 
     /** Longest wait (ticks, once due) of an atomic column for the server to catch up. */
-    public static final int MAX_ATOMIC_WAIT = 100;
+    public static final int MAX_ATOMIC_WAIT = 60;
 
     /** One column in a world. */
     public interface Column {
@@ -57,12 +59,20 @@ public final class StabQueue {
     }
 
     private final List<Entry> entries = new ArrayList<>();
+    /** Ticks the schedule has slipped (due columns that had to wait); entries store their due tick minus this. */
+    private long slip;
     private long columnsDone;
     private long tntSpawned;
 
     /** @param cap TNT per tick for the whole server while this column waits (0 = unlimited) */
     public void add(long dueTick, Column col, int cap, boolean atomic) {
-        entries.add(new Entry(dueTick, col, cap, atomic));
+        if (entries.isEmpty()) slip = 0;
+        entries.add(new Entry(dueTick - slip, col, cap, atomic));
+    }
+
+    /** Ticks the schedule has slipped so far (a due column waited for the time debt or the cap). */
+    public long slip() {
+        return slip;
     }
 
     /** True while columns wait or run. */
@@ -91,6 +101,7 @@ public final class StabQueue {
 
     public void clear() {
         entries.clear();
+        slip = 0;
     }
 
     /** Runs the columns due at {@code now} within the budget, no time pacing. @return TNT spawned */
@@ -115,7 +126,7 @@ public final class StabQueue {
         long budget = -1;
         for (Iterator<Entry> it = entries.iterator(); it.hasNext(); ) {
             Entry e = it.next();
-            if (e.due > now) continue;
+            if (e.due + slip > now) continue;
             if (budget < 0) {
                 budget = e.cap <= 0 ? Long.MAX_VALUE : e.cap;
                 if (adaptive > 0) budget = Math.min(budget, adaptive);
@@ -124,12 +135,16 @@ public final class StabQueue {
             if (e.atomic) {
                 if (!atomicReady && e.waited < MAX_ATOMIC_WAIT) {
                     e.waited++;
+                    slip++; // the columns behind it keep their spacing
                     break;
                 }
                 if (e.levels == null) e.levels = e.col.levels();
                 long need = (long) (e.levels.length - e.next) * per;
                 long hardCap = e.cap <= 0 ? Long.MAX_VALUE : e.cap; // whole columns: only the safety cap, no TNT budget
-                if (spawned > 0 && spawned + need > hardCap) break; // a further column only when it fits this tick
+                if (spawned > 0 && spawned + need > hardCap) { // a further column only when it fits this tick
+                    slip++;
+                    break;
+                }
                 int n = 0;
                 while (e.next < e.levels.length) n += e.col.spawn(e.levels[e.next++]);
                 spawned += n;

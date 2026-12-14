@@ -7,7 +7,9 @@ import java.util.List;
  * A multi-column stab: a fixed list of column points (absolute orientation, not snapped to blocks), fired in list
  * order, {@link StabParams#columnsPerTick()} columns every {@link StabParams#columnInterval()} ticks (settings
  * {@code stab.columnsPerTick} / {@code stab.columnInterval}; Orbital+ fired one column every {@value #COLUMN_GAP}
- * ticks). Each column is a full default stab column: same TNT per level, same depth, same power.
+ * ticks). Each column is a whole stab column down to the same depth with the same power, but with
+ * {@link StabParams#shapePerBlock()} TNT per level (setting {@code stab.shapeTntPerBlock}, default 2 = half the
+ * default stab's 4): narrower shafts that stay apart, half the TNT per column.
  * Deterministic: the points depend on nothing but the type (StrictMath trig).
  */
 public abstract class LayoutStab implements StabType {
@@ -45,7 +47,7 @@ public abstract class LayoutStab implements StabType {
         List<StabColumn> out = new ArrayList<>(pts.size());
         for (int i = 0; i < pts.size(); i++) {
             double[] pt = pts.get(i);
-            out.add(new StabColumn(pt[0], pt[1], p.perBlock(), p.delayOf(i)));
+            out.add(new StabColumn(pt[0], pt[1], p.shapePerBlock(), p.delayOf(i)));
         }
         return out;
     }

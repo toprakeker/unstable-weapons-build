@@ -17,8 +17,10 @@ public final class OscPatternSettings {
     public static final String STAB_TARGET_MSPT = "stab.targetMspt";
     public static final String STAB_COLUMN_INTERVAL = "stab.columnInterval";
     public static final String STAB_COLUMNS_PER_TICK = "stab.columnsPerTick";
+    public static final String STAB_SHAPE_TNT_PER_BLOCK = "stab.shapeTntPerBlock";
     public static final int DEFAULT_MAX_TNT_PER_TICK = 2500;
-    public static final int DEFAULT_TARGET_MSPT = 1000;
+    /** One normal tick: after a column's heavy tick, the next column waits until the average is back to 20 TPS. */
+    public static final int DEFAULT_TARGET_MSPT = 50;
     public static final double VANILLA_POWER = 4.0;
     /** Command tags carrying a non-default power / damage multiplier on a nuke or stab TNT. */
     public static final String POWER_TAG_PREFIX = "uw_power=";
@@ -37,6 +39,9 @@ public final class OscPatternSettings {
                 "explosion power of nuke / stab TNT (vanilla TNT 4)"));
         osc.add(SettingKey.decimal(DAMAGE, 1.0, 0, 100,
                 "multiplier on the damage nuke / stab explosions deal to entities"));
+        osc.add(SettingKey.integer(STAB_SHAPE_TNT_PER_BLOCK, StabParams.DEFAULT_SHAPE_TNT_PER_BLOCK, 1, 64,
+                "TNT per non-air level in each column of a shaped stab (square, circle, ...); the single stab uses "
+                        + "stab.tntPerBlock"));
         osc.add(SettingKey.integer(STAB_COLUMN_INTERVAL, StabParams.DEFAULT_COLUMN_INTERVAL, 0, 200,
                 "ticks between two groups of columns of a shaped stab (0 = all columns at once)"));
         osc.add(SettingKey.integer(STAB_COLUMNS_PER_TICK, StabParams.DEFAULT_COLUMNS_PER_TICK, 1, 1000,
@@ -45,8 +50,8 @@ public final class OscPatternSettings {
                 "safety cap: most stab TNT spawned in one tick, server wide; a column is never split, so a column "
                         + "that does not fit waits for the next tick (0 = no cap)"));
         osc.add(SettingKey.integer(STAB_TARGET_MSPT, DEFAULT_TARGET_MSPT, 0, 60_000,
-                "safety net: after a tick slower than this (ms), the next stab columns wait until fast ticks have "
-                        + "paid the excess back (0 = off)"));
+                "pacing of shaped stabs: after a tick slower than this (ms), the next column waits until fast ticks "
+                        + "have paid the excess back, and the rest of the shape slips with it (0 = off)"));
     }
 
     /** Command tag for a non-default power, or null. */

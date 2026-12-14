@@ -44,8 +44,9 @@ public final class StabWeapon implements Weapon {
             return FireResult.fail("The orbital strike cannon only works in the Overworld");
         }
         StabType type = Patterns.STABS.getOrDefault(s.getString("stab.type"));
-        StabParams p = new StabParams(s.getInt("stab.tntPerBlock"), s.getInt("stab.depth"),
-                s.getInt(OscPatternSettings.STAB_COLUMN_INTERVAL), s.getInt(OscPatternSettings.STAB_COLUMNS_PER_TICK));
+        StabParams p = new StabParams(s.getInt("stab.tntPerBlock"), s.getInt(OscPatternSettings.STAB_SHAPE_TNT_PER_BLOCK),
+                s.getInt("stab.depth"), s.getInt(OscPatternSettings.STAB_COLUMN_INTERVAL),
+                s.getInt(OscPatternSettings.STAB_COLUMNS_PER_TICK));
         Set<String> roof = roofSet(s.getString("stab.roofBlocks"));
         List<String> tags = NukeWeapon.explosionTags(s);
         List<StabColumn> cols = type.columns(p);
@@ -56,7 +57,7 @@ public final class StabWeapon implements Weapon {
             now = new TntSpawner.Column(req.world(), req.x(), req.z(), cols.get(0), roof, p.depth(), ArsenalIds.STAB_TAG, tags).runNow();
         } else {
             // multi-column: stab.columnsPerTick whole columns every stab.columnInterval ticks; each column goes off in
-            // one tick like the default stab (never split), paced only by the server-wide safety net
+            // one tick like the default stab (never split), paced by the queue (time debt over stab.targetMspt)
             StabQueue q = PatternRuntime.stabQueue(s.getInt(OscPatternSettings.STAB_TNT_PER_TICK),
                     s.getInt(OscPatternSettings.STAB_TARGET_MSPT));
             long t = Bukkit.getCurrentTick();

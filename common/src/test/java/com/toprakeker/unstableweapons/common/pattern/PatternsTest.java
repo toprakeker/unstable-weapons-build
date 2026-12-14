@@ -40,7 +40,7 @@ class PatternsTest {
 
     @Test
     void defaultStabIsOneColumn() {
-        List<StabColumn> c = Patterns.STABS.get("default").columns(new StabParams(4, 0));
+        List<StabColumn> c = Patterns.STABS.get("default").columns(StabParams.defaults(0));
         assertEquals(List.of(new StabColumn(0, 0, 4, 0)), c);
     }
 
