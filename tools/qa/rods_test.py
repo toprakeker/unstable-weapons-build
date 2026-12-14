@@ -48,7 +48,28 @@ class Ctx:
         m = self.b.mark()
         self.b.send(op="look", name=who, pos=[x, y, z])
         self.b.wait(lambda e: e.get("ev") == "looked" and e.get("name") == who, 5, m)
-        time.sleep(0.5)  # the rotation reaches the server with the bot's next movement packet
+        # the rotation reaches the server with the bot's next movement packet: wait until the server has it
+        pos = self.entity_data(who, "Pos")
+        if pos:
+            want = math.degrees(math.atan2(z - pos[2], x - pos[0])) - 90.0
+            end = time.time() + 4
+            while time.time() < end:
+                rot = self.entity_data(who, "Rotation")
+                if rot and abs((rot[0] - want + 180.0) % 360.0 - 180.0) < 3.0:
+                    break
+                time.sleep(0.2)
+        time.sleep(0.2)
+
+    def entity_data(self, who, path):
+        out = self.s.run(f"data get entity {who} {path}", 0.4)
+        for line in out:
+            m = re.search(r"entity data: \[(.*)\]", line)
+            if m:
+                try:
+                    return [float(v.strip().rstrip("dfDF")) for v in m.group(1).split(",")]
+                except ValueError:
+                    return None
+        return None
 
     def slot(self, who, n):
         self.b.send(op="slot", name=who, n=n)
@@ -161,16 +182,26 @@ def t_multi(c):
     r.check("multi: nothing armed at the end", c.rods_count() == 0)
 
 
+PX = 80  # persist test site: fresh ground, away from the holes of the other tests
+
+
+def home(c):
+    c.s.send(f"tp {P} {PX}.5 {STAND} 0.5")
+
+
 def t_persist(c, restart):
     r = c.r
     prep(c)
+    c.s.send(f"forceload add {PX - 40} -40 {PX + 40} 40")
+    home(c)
+    time.sleep(1)
     c.s.send("gamerule keep_inventory true")
     c.chat(P, "/orbital settings systems osc durability 2")
     m = c.b.mark()
     c.chat(P, f"/orbital give {P} stab 3")
     r.check("persist: give uses the system durability (osc durability 2)", bool(c.msgs(m, P, "2 use(s) each")),
             str([e.get("text") for e in c.b.events[m:]][-3:]))
-    spots = [(10, 10), (-10, 10), (10, -10)]
+    spots = [(PX + 10, 10), (PX - 10, 10), (PX + 10, -10)]
     for i, (x, z) in enumerate(spots):
         cast(c, i, x, z)
     rows = c.rods_list()
@@ -183,7 +214,7 @@ def t_persist(c, restart):
     time.sleep(1.5)
     c.b.send(op="respawn", name=P)
     time.sleep(2)
-    c.s.send(f"tp {P} 0.5 {STAND} 0.5")
+    home(c)
     c.slot(P, 0)
     time.sleep(1.5)
     r.check("persist: 3 rods still armed after death", c.rods_count() == 3)
@@ -198,7 +229,7 @@ def t_persist(c, restart):
     r.check("persist: 2 rods armed while logged out", c.rods_count() == 2)
     r.check("persist: player joined again", c.b.join(P))
     time.sleep(1)
-    c.s.send(f"tp {P} 0.5 {STAND} 0.5")
+    home(c)
     c.slot(P, 1)
     time.sleep(1.5)
     r.check("persist: markers back after re-login", c.bobbers() == 2, f"bobbers={c.bobbers()}")
@@ -211,14 +242,14 @@ def t_persist(c, restart):
     r.check("persist: 1 rod armed after a full restart", c.rods_count() == 1)
     r.check("persist: player joined after restart", c.b.join(P))
     time.sleep(1)
-    c.s.send(f"tp {P} 0.5 {STAND} 0.5")
+    home(c)
     c.slot(P, 2)
     time.sleep(1.5)
     r.check("persist: marker back after restart", c.bobbers() == 1, f"bobbers={c.bobbers()}")
     f = reel(c, 2)
     r.check("persist: rod 3 fires at its bobber after restart", f is not None and near(f, pos[2]), f"fired={f} bobber={pos[2]}")
     # second (last) use of rod 1
-    cast(c, 0, 0, 12)
+    cast(c, 0, PX, 12)
     f = reel(c, 0)
     time.sleep(0.5)
     r.check("persist: rod 1 fires its 2nd use and breaks", f is not None and not c.holds(P, 0), f"fired={f}")
@@ -292,7 +323,8 @@ def t_commands(c):
     ab = [e.get("text") for e in c.b.events[m:] if e.get("ev") == "actionbar"]
     if "actionBar" in (Path(__file__).resolve().parent / "bots.js").read_text():
         r.check("commands: feedback on -> action bar 'armed' and 'fired'",
-                any("armed" in t for t in ab) and any("fired" in t for t in ab), str(ab))
+                any("armed" in t for t in ab) and any("fired" in t for t in ab),
+                str(ab) + " events: " + str([(e.get("ev"), (e.get("text") or "")[:40]) for e in c.b.events[m:]][-12:]))
     else:
         print("  SKIP feedback action bar check: this bots.js does not report action bar packets", flush=True)
     c.chat(P, "/orbital settings feedback off")
@@ -477,6 +509,7 @@ def main():
             Path(a.out).write_text(json.dumps(res, indent=1))
         if lock:
             lock.close()
+        sys.exit(1 if res["failed"] else 0)
 
 
 if __name__ == "__main__":
