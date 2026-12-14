@@ -1,7 +1,7 @@
 {
   "comment": "One entry = one video (and optionally one server fire test). Format and how to add a line: ci/README.md. Entries with enabled=false are planned and skipped until their feature lands; flip to true (and fix the give/override ids) in the same commit as the feature.",
   "jars": "build",
-  "log_ignore": ["Got an error with a html body connecting to https://api\\.mojang\\.com/minecraft/profile/lookup", "Couldn't find profile with name"],
+  "log_ignore": ["Got an error with a html body connecting to https://api\\.mojang\\.com/minecraft/profile/lookup", "Got an error with a html body connecting to https://api\\.minecraftservices\\.com/publickeys", "Couldn't find profile with name"],
   "defaults": {"slowdown": 4, "pre_ticks": 40, "effect_ticks": 300, "camera": {"mode": "oblique", "distance": 70, "height": 50, "azimuth": 225, "look_dy": 10, "fov": 70}, "fire": "rod_cast", "player_setup": ["clear @s", "gamemode creative @s", "effect give @s minecraft:night_vision infinite 0 true", "oconfig rod vanilla"]},
   "variants": [
     {"id": "nuke-default", "weapon": "Nuke", "variant": "default", "give": ["orbital give {player} nuke 1"], "effect_ticks": 320, "server_test": {"run": ["orbital strike {x} {y} {z} nuke"], "expect": [{"run": "execute positioned {x} {y} {z} if entity @e[type=minecraft:tnt,distance=..120]", "min": 100, "within_s": 15}, {"run": "execute if block {x} {y} {z} minecraft:air", "within_s": 40}]}, "camera": {"mode": "oblique", "distance": 110, "height": 70, "look_dy": 12}, "player": {"distance": 50}},
