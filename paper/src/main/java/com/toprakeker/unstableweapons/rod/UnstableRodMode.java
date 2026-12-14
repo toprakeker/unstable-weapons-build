@@ -150,20 +150,61 @@ public final class UnstableRodMode implements RodMode {
         ArmedRod r = book.arm(u.itemUuid(), u.player().getUniqueId().toString(), u.player().getName(), u.weapon().id(), dim,
                 d.getDouble(ArsenalIds.ITEM_BOBBER_X, 0), d.getDouble(ArsenalIds.ITEM_BOBBER_Y, 0),
                 d.getDouble(ArsenalIds.ITEM_BOBBER_Z, 0));
+        if (d.getString(ArsenalIds.ITEM_AIM_Y) != null) {
+            String ad = d.getString(ArsenalIds.ITEM_AIM_DIM);
+            r.aim(ad != null ? ad : dim, new int[] {d.getInt(ArsenalIds.ITEM_AIM_X, 0), d.getInt(ArsenalIds.ITEM_AIM_Y, 0),
+                    d.getInt(ArsenalIds.ITEM_AIM_Z, 0)});
+        }
         r.land();
         return r;
     }
 
     private void track(RodUse u, Player player, FishHook hook) {
         if (hook == null) return;
+        int[] aim = lookedAt(player); // where the player looks while casting: the rod's target
         mark(hook);
         Location l = hook.getLocation();
         ArmedRod a = book.arm(u.itemUuid(), player.getUniqueId().toString(), player.getName(), u.weapon().id(),
                 dimId(player.getWorld()), l.getX(), l.getY(), l.getZ());
+        a.aim(dimId(player.getWorld()), aim);
+        if (aim != null) {
+            plugin().getLogger().info("unstable rod " + a.id() + " (" + a.weapon() + ") aimed at " + aim[0] + " " + aim[1] + " "
+                    + aim[2] + " by " + player.getName());
+        }
         visuals.put(a.id(), hook);
         visualOwner.put(a.id(), player.getUniqueId());
         flight.put(a.id(), 0);
         save();
+    }
+
+    /** Most chunks one cast may load while looking for its target (each unloaded chunk is a sync load). */
+    private static final int MAX_CHUNK_LOADS = 24;
+
+    /** The block the player looks at (eye ray, first non-air block within rod.aimRange), or null. */
+    static int[] lookedAt(Player player) {
+        var g = plugin().config().global();
+        int range = g.schema().get("rod.aimRange") != null ? g.getInt("rod.aimRange") : 512;
+        if (range <= 0) return null;
+        Location eye = player.getEyeLocation();
+        Vector dir = eye.getDirection();
+        World world = player.getWorld();
+        java.util.Set<Long> ready = new java.util.HashSet<>();
+        int[] loads = {0};
+        return com.toprakeker.unstableweapons.common.rod.RodAim.trace(eye.getX(), eye.getY(), eye.getZ(), dir.getX(), dir.getY(),
+                dir.getZ(), range, world.getMinHeight(), world.getMaxHeight() - 1, (x, y, z) -> {
+                    int cx = x >> 4, cz = z >> 4;
+                    long key = ((long) cx << 32) ^ (cz & 0xffffffffL);
+                    if (!ready.contains(key)) {
+                        if (!world.isChunkLoaded(cx, cz)) {
+                            if (loads[0]++ >= MAX_CHUNK_LOADS) return com.toprakeker.unstableweapons.common.rod.RodAim.Cell.UNKNOWN;
+                            world.getChunkAt(cx, cz); // loads (or generates) it
+                        }
+                        ready.add(key);
+                    }
+                    return world.getBlockAt(x, y, z).getType().isAir()
+                            ? com.toprakeker.unstableweapons.common.rod.RodAim.Cell.AIR
+                            : com.toprakeker.unstableweapons.common.rod.RodAim.Cell.SOLID;
+                });
     }
 
     private static void mark(FishHook h) {
@@ -190,7 +231,7 @@ public final class UnstableRodMode implements RodMode {
             vis.remove();
         }
         book.disarm(rodId);
-        World world = worldOf(armed.dim());
+        World world = worldOf(armed.hasAim() && armed.aimDim() != null ? armed.aimDim() : armed.dim());
         Weapon weapon = plugin().weapons().get(armed.weapon());
         Player player = shooter instanceof Player p ? p : null;
         FireResult result;
@@ -201,7 +242,14 @@ public final class UnstableRodMode implements RodMode {
             int bx, by, bz;
             Vector point;
             Entity hooked = armed.hooked() != null ? findEntity(armed.hooked()) : null;
-            if (hooked != null && !hooked.isDead() && hooked.getWorld().equals(world)) {
+            if (hooked != null && !hooked.isDead()) data.put(ArsenalIds.ITEM_HOOKED, hooked.getUniqueId().toString());
+            if (armed.hasAim()) { // the block the caster looked at (the hooked entity stays the victim of mafia / thorns)
+                int[] a = armed.aimBlock();
+                bx = a[0];
+                by = a[1];
+                bz = a[2];
+                point = new Vector(bx + 0.5, by + 1.0, bz + 0.5);
+            } else if (hooked != null && !hooked.isDead() && hooked.getWorld().equals(world)) {
                 Location hl = hooked.getLocation();
                 bx = hl.getBlockX();
                 by = hl.getBlockY() - 1;
@@ -222,6 +270,12 @@ public final class UnstableRodMode implements RodMode {
             String where = " at " + bx + ", " + by + ", " + bz;
             if (stack != null && player != null) {
                 spend(player, stack, hand, rodId, name, where, result);
+            } else if (stack == null && armed.owner() != null) {
+                // fired without the item (/orbital rods fire): the owner's rod is used up all the same
+                Player owner = Bukkit.getPlayer(UUID.fromString(armed.owner()));
+                ItemStack rod = RodItems.find(owner, rodId);
+                if (rod != null) spendElsewhere(owner, rod, rodId);
+                if (player != null) feedback(player, Component.text(name + " fired" + where, NamedTextColor.GOLD));
             } else if (player != null) {
                 feedback(player, Component.text(name + " fired" + where, NamedTextColor.GOLD));
             }
@@ -248,6 +302,22 @@ public final class UnstableRodMode implements RodMode {
                     NamedTextColor.GOLD));
         }
         if (!result.fired()) feedback(player, Component.text(result.message(), NamedTextColor.RED));
+    }
+
+    /** A use of a rod that is somewhere in the owner's inventory (fired by command): used up = removed at once. */
+    private void spendElsewhere(Player owner, ItemStack rod, String rodId) {
+        ItemData.Snapshot d = ItemData.read(rod);
+        boolean infinite = RodItems.infinite(d);
+        RodUses.AfterFire after = RodUses.afterFire(book.usesLeft(rodId, RodItems.uses(d)), infinite);
+        if (after.broken()) {
+            plugin().state().burn(rodId);
+            book.forgetUses(rodId);
+            RodItems.breakRod(owner, rodId);
+        } else {
+            RodItems.clearBobber(rod);
+            if (!infinite) book.setUses(rodId, after.left());
+            RodItems.applyUses(rod, after.left(), infinite);
+        }
     }
 
     public ArmedRod disarmQuietly(String rodId) {
@@ -317,8 +387,10 @@ public final class UnstableRodMode implements RodMode {
         if (owner != null) {
             Weapon w = plugin().weapons().get(r.weapon());
             String name = w == null ? r.weapon() : w.info().displayName();
-            feedback(owner, Component.text(name + " armed at " + r.blockX() + ", " + (int) Math.floor(r.y()) + ", " + r.blockZ(),
-                    NamedTextColor.YELLOW));
+            int[] a = r.aimBlock();
+            String at = a != null ? a[0] + ", " + a[1] + ", " + a[2]
+                    : r.blockX() + ", " + (int) Math.floor(r.y()) + ", " + r.blockZ();
+            feedback(owner, Component.text(name + " armed at " + at, NamedTextColor.YELLOW));
         }
         return true;
     }

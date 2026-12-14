@@ -23,10 +23,11 @@ import net.minecraft.util.math.BlockPos;
  * Vanilla rod mode: one vanilla bobber per player, one-use rods.
  * <ul>
  *   <li>CAST weapons (nuke, stab, wolf, stasis; Tovek Orbital Strike): the vanilla cast happens, the crosshair
- *   block is captured and the weapon fires rod.delay later; reeling in breaks the rod (strike still lands).</li>
+ *   block is captured and the weapon fires rod.delay later; the moment it fires the rod is removed with the
+ *   vanilla break effect (reeling in before that breaks it too, the strike still lands).</li>
  *   <li>REEL weapons (wither cannon): the first click casts; the click that reels in fires at the block in the
  *   crosshair (withercannon aimRange) and breaks the rod.</li>
- *   <li>A rod whose uuid already fired (burned, also dupes of it) just breaks.</li>
+ *   <li>A rod whose uuid already fired (burned, also dupes of it) just breaks. Infinite rods never break.</li>
  * </ul>
  */
 public final class VanillaRodMode implements RodMode {
@@ -45,19 +46,20 @@ public final class VanillaRodMode implements RodMode {
         ServerPlayerEntity player = u.player();
         MinecraftServer server = u.world().getServer();
         ArsenalState state = ArsenalState.get(server);
-        if (state.isBurned(u.itemUuid())) {
+        boolean infinite = RodItems.infinite(u.data());
+        if (!infinite && state.isBurned(u.itemUuid())) {
             if (u.hook() != null) u.hook().discard();
             destroy(player, u.hand(), u.stack());
             return ActionResult.SUCCESS;
         }
         WeaponInfo.Trigger trigger = u.weapon().info().trigger();
-        if (trigger == WeaponInfo.Trigger.REEL) return reel(u, state);
+        if (trigger == WeaponInfo.Trigger.REEL) return reel(u, state, infinite);
         if (trigger != WeaponInfo.Trigger.CAST) return ActionResult.PASS;
 
         if (scheduled.contains(u.itemUuid())) {
             // reeling in after the cast: the rod breaks in every game mode, the strike still lands
             if (u.hook() != null) u.hook().discard();
-            destroy(player, u.hand(), u.stack());
+            if (!infinite) destroy(player, u.hand(), u.stack());
             return ActionResult.SUCCESS;
         }
         BlockPos target = Targeting.lookedAtBlock(player);
@@ -72,8 +74,11 @@ public final class VanillaRodMode implements RodMode {
         java.util.UUID playerId = player.getUuid();
         UnstableWeapons.get().scheduler().after(server, delay, () -> {
             scheduled.remove(u.itemUuid());
-            state.burn(u.itemUuid());
             ServerPlayerEntity shooter = server.getPlayerManager().getPlayer(playerId);
+            if (!infinite) {
+                state.burn(u.itemUuid());
+                if (shooter != null) RodItems.breakRod(shooter, u.itemUuid()); // single use: gone the moment it fires
+            }
             var weapons = UnstableWeapons.get().weapons();
             weapons.fire(weapon, new FireRequest(world, target, FireRequest.topCentre(target), shooter,
                     weapons.settingsFor(weapon, u.data()), u.data(), FireRequest.Source.ROD));
@@ -81,7 +86,7 @@ public final class VanillaRodMode implements RodMode {
         return ActionResult.PASS; // let the vanilla cast go ahead
     }
 
-    private ActionResult reel(RodUse u, ArsenalState state) {
+    private ActionResult reel(RodUse u, ArsenalState state, boolean infinite) {
         if (u.hook() == null) return ActionResult.PASS; // first click: vanilla cast
         var weapons = UnstableWeapons.get().weapons();
         var settings = weapons.settingsFor(u.weapon(), u.data());
@@ -91,9 +96,11 @@ public final class VanillaRodMode implements RodMode {
             u.player().sendMessage(Text.literal("Target too far away or sky.").formatted(Formatting.RED), true);
             return ActionResult.SUCCESS;
         }
-        state.burn(u.itemUuid());
         u.hook().discard();
-        destroy(u.player(), u.hand(), u.stack());
+        if (!infinite) {
+            state.burn(u.itemUuid());
+            destroy(u.player(), u.hand(), u.stack());
+        }
         weapons.fire(u.weapon(), new FireRequest(u.world(), target, FireRequest.topCentre(target), u.player(), settings,
                 u.data(), FireRequest.Source.ROD));
         return ActionResult.SUCCESS;

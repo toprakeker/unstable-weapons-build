@@ -103,6 +103,16 @@ def main() -> int:
                 res["checks"].append({"check": q, "need": need, "got": best, "ok": ok})
                 print(f"  {'PASS' if ok else 'FAIL'} {q} -> {best} (need {need})", flush=True)
                 res["ok"] &= ok
+            for e in st.get("expect_log", []):  # regex that must appear in the server log after this test started
+                pat = mc.fill(e["log"], target)
+                try:
+                    srv.wait_for(pat, float(e.get("within_s", 30)), since)
+                    ok = True
+                except TimeoutError:
+                    ok = False
+                res["checks"].append({"check": "log: " + pat, "need": 1, "got": int(ok), "ok": ok})
+                print(f"  {'PASS' if ok else 'FAIL'} log /{pat}/", flush=True)
+                res["ok"] &= ok
             time.sleep(st.get("settle_s", 5))
             for c in st.get("teardown", []):  # put back global settings the test changed
                 srv.send(mc.fill(c, target))

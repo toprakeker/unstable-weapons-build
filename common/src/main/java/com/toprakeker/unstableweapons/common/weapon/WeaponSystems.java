@@ -57,8 +57,8 @@ public final class WeaponSystems {
         addIfAbsent(ArsenalSchemas.WITHER_CANNON, SettingKey.integer("shots-amount", 0, 0, 100,
                 "salvos per strike, 0 = use shots"));
         for (String sys : ArsenalSchemas.SYSTEMS.keySet()) {
-            int def = sys.equals(WeaponKeys.SYS_THORNS) ? 64 : 1;
-            addIfAbsent(sys, SettingKey.integer("durability", def, 1, 64, "uses before the rod breaks"));
+            // strictly single use by default, like the other orbital plugins (durability=N / infinite per item)
+            addIfAbsent(sys, SettingKey.integer("durability", 1, 1, 64, "uses before the rod breaks"));
         }
         if (ArsenalSchemas.GLOBAL.get("totemStasis") == null) {
             ArsenalSchemas.GLOBAL.add(SettingKey.bool("totemStasis", true,

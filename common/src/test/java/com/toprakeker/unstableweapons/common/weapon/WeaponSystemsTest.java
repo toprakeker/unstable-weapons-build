@@ -19,7 +19,7 @@ class WeaponSystemsTest {
         assertEquals(20, boss.getInt("delay"));
         assertEquals(20, cfg.system("thorns").getInt("delay"));
         assertEquals(20, cfg.system("thorns").getInt("interval"));
-        assertEquals(64, cfg.system("thorns").getInt("durability"));
+        assertEquals(1, cfg.system("thorns").getInt("durability"));
         assertEquals(20, cfg.system("nullTotem").getInt("delay"));
         assertEquals(200, cfg.system("nullTotem").getInt("windCharges"));
         assertEquals(19, cfg.system("mafia").getInt("depth"));
@@ -30,6 +30,23 @@ class WeaponSystemsTest {
         assertTrue(cfg.global().getBool("totemStasis"));
         for (String sys : ArsenalSchemas.SYSTEMS.keySet()) assertNotNull(cfg.system(sys).schema().get("durability"), sys);
         assertEquals(3, WolfEffects.parse(cfg.system("wolf").getString("effects")).size());
+    }
+
+    @Test
+    void everyRodIsSingleUseByDefault() {
+        ArsenalConfig cfg = new ArsenalConfig();
+        for (String sys : java.util.List.of("osc", "withercannon", "wolf", "boss", "mafia", "thorns", "stasis",
+                "magazine", "railgun", "nullTotem")) {
+            assertNotNull(cfg.system(sys), sys);
+        }
+        for (String sys : ArsenalSchemas.SYSTEMS.keySet()) {
+            assertEquals(1, cfg.system(sys).getInt("durability"), sys + " durability default");
+        }
+        assertEquals(1, com.toprakeker.unstableweapons.common.rod.RodUses.DEFAULT);
+        var after = com.toprakeker.unstableweapons.common.rod.RodUses.afterFire(1, false);
+        assertTrue(after.broken());
+        assertEquals(0, after.left());
+        assertFalse(com.toprakeker.unstableweapons.common.rod.RodUses.afterFire(1, true).broken());
     }
 
     @Test

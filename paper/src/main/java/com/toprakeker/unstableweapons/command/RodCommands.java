@@ -14,6 +14,7 @@ import com.toprakeker.unstableweapons.common.config.ArsenalSchemas;
 import com.toprakeker.unstableweapons.common.rod.ArmedRod;
 import com.toprakeker.unstableweapons.common.rod.GiveArgs;
 import com.toprakeker.unstableweapons.common.rod.PlayerProfile;
+import com.toprakeker.unstableweapons.common.rod.WeaponVariants;
 import com.toprakeker.unstableweapons.common.settings.Settings;
 import com.toprakeker.unstableweapons.common.settings.SettingsCommands;
 import com.toprakeker.unstableweapons.core.ArsenalState;
@@ -131,10 +132,10 @@ public final class RodCommands {
         targets.then(coordsGive("stasisTotem", STASIS_TOTEM));
         targets.then(victimsGive("thorns", new String[] {"thorns"}));
         targets.then(victimsGive("nullTotem", NULL_TOTEM));
-        Filler none = c -> d -> { };
         targets.then(Commands.argument("weapon", StringArgumentType.word()).suggests(WEAPONS)
-                .executes(c -> give(c, StringArgumentType.getString(c, "weapon"), 1, "", none.make(c)))
-                .then(tail(c -> StringArgumentType.getString(c, "weapon"), none)));
+                .executes(c -> giveWeapon(c, ""))
+                .then(Commands.argument("args", StringArgumentType.greedyString()).suggests(RodCommands::suggestGiveTail)
+                        .executes(c -> giveWeapon(c, StringArgumentType.getString(c, "args")))));
         return Commands.literal("give").requires(RodCommands::user).then(targets);
     }
 
@@ -189,32 +190,52 @@ public final class RodCommands {
 
     private static int give(CommandContext<CommandSourceStack> c, String weaponId, int amount, String rest,
                             Consumer<PersistentDataContainer> fill, String... aliases) throws CommandSyntaxException {
+        GiveArgs tail = GiveArgs.parse(rest);
+        return give(c, weaponId, amount, tail, fill, aliases);
+    }
+
+    private static int give(CommandContext<CommandSourceStack> c, String weaponId, int amount, GiveArgs args,
+                            Consumer<PersistentDataContainer> fill, String... aliases) throws CommandSyntaxException {
         CommandSender sender = c.getSource().getSender();
         Weapon w = aliases.length > 0 ? weapon(aliases) : weapon(weaponId);
         if (w == null) return Msg.fail(sender, "Unknown weapon '" + weaponId + "'! Use one of: " + String.join(", ", mod().weapons().ids()));
-        GiveArgs args = GiveArgs.parse(rest);
-        Map<String, String> overrides = new LinkedHashMap<>();
-        String err = OrbitalCommand.parseOverrides(w, args.overrides(), overrides);
-        if (err != null) return Msg.fail(sender, err);
         List<Player> targets = players(c, "targets");
-        PlayerProfile giver = mod().profiles().of(player(c.getSource()));
-        int uses = durability(w, overrides);
-        String name = giver.displayName(w.id());
-        for (Player p : targets) {
-            for (int i = 0; i < amount; i++) {
-                ItemStack stack = RodItems.create(w, uses, args.infinite(), name, pdc -> {
-                    ItemData.putOverrides(pdc, overrides);
-                    fill.accept(pdc);
-                });
-                com.toprakeker.unstableweapons.global.OwnerBinding.setOwner(stack, p); // orbitalOwnership
-                for (ItemStack left : p.getInventory().addItem(stack).values()) p.getWorld().dropItem(p.getLocation(), left);
-            }
-        }
-        String label = name != null ? name : w.info().displayName();
-        return Msg.ok(sender, "Gave " + amount + " " + label + " to " + targets.size() + " player(s)"
-                + (args.infinite() ? ", infinite" : ", " + uses + " use(s) each")
-                + (overrides.isEmpty() ? "" : " with " + overrides));
+        GiveService.Result r = GiveService.give(targets, player(c.getSource()), w, args.variant(), amount, args.infinite(),
+                args.overrides(), fill);
+        return r.ok() ? Msg.ok(sender, r.message()) : Msg.fail(sender, r.message());
     }
+
+    /** Variants of the typed weapon, then amount / infinite / key= of its system (GiveArgs.suggest). */
+    private static java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> suggestGiveTail(
+            CommandContext<CommandSourceStack> c, com.mojang.brigadier.suggestion.SuggestionsBuilder b) {
+        Weapon w = weapon(StringArgumentType.getString(c, "weapon"));
+        List<String> variants = w == null ? List.of() : WeaponVariants.ids(w.id());
+        List<String> keys = new ArrayList<>();
+        if (w != null && ArsenalSchemas.SYSTEMS.get(w.info().system()) != null) {
+            for (var k : ArsenalSchemas.SYSTEMS.get(w.info().system()).keys()) keys.add(k.path());
+        }
+        GiveArgs.Suggest s = GiveArgs.suggest(b.getRemaining(), variants, keys);
+        var at = b.createOffset(b.getStart() + s.start());
+        for (String o : s.options()) at.suggest(o);
+        return at.buildFuture();
+    }
+
+    /** /orbital give &lt;targets&gt; &lt;weapon&gt; [variant] [amount] [infinite] [key=value ...] */
+    private static int giveWeapon(CommandContext<CommandSourceStack> c, String tail) throws CommandSyntaxException {
+        CommandSender sender = c.getSource().getSender();
+        String id = StringArgumentType.getString(c, "weapon");
+        Weapon w = weapon(id);
+        if (w == null) return Msg.fail(sender, "Unknown weapon '" + id + "'! Use one of: " + String.join(", ", mod().weapons().ids()));
+        GiveArgs args = GiveArgs.parse(tail, w.id(), WeaponVariants.ids(w.id()));
+        if (args.error() != null) return Msg.fail(sender, args.error());
+        return give(c, w.id(), args.amount(), args, d -> { });
+    }
+
+    /** Variants of the weapon typed in the "weapon" argument. */
+    static final SuggestionProvider<CommandSourceStack> VARIANTS = (c, b) -> {
+        Weapon w = weapon(StringArgumentType.getString(c, "weapon"));
+        return SettingsCommands.suggestMatching(w == null ? List.of() : WeaponVariants.ids(w.id()), b);
+    };
 
     /** Uses of a new rod: the weapon system's "durability" setting with the item's overrides (durability=N). */
     static int durability(Weapon w, Map<String, String> overrides) {
@@ -238,15 +259,33 @@ public final class RodCommands {
                         .then(Commands.argument("pos", ArgumentTypes.blockPosition())
                                 .executes(c -> link(c.getSource(), STASIS_TOTEM, coords(c.getSource(), pos(c))))))
                 .then(Commands.argument("weapon", StringArgumentType.word()).suggests(WEAPONS)
-                        .executes(c -> link(c.getSource(), new String[] {StringArgumentType.getString(c, "weapon")}, d -> { })));
+                        .executes(c -> link(c.getSource(), new String[] {StringArgumentType.getString(c, "weapon")}, d -> { }))
+                        .then(Commands.argument("variant", StringArgumentType.word()).suggests(VARIANTS)
+                                .executes(c -> link(c.getSource(), new String[] {StringArgumentType.getString(c, "weapon")}, d -> { },
+                                        StringArgumentType.getString(c, "variant")))));
     }
 
     private static int link(CommandSourceStack src, String[] ids, Consumer<PersistentDataContainer> fill) {
+        return link(src, ids, fill, null);
+    }
+
+    private static int link(CommandSourceStack src, String[] ids, Consumer<PersistentDataContainer> fill, String variantWord) {
         CommandSender sender = src.getSender();
         Player p = player(src);
         if (p == null) return Msg.fail(sender, "A player is required to run this command here");
         Weapon w = weapon(ids);
         if (w == null) return Msg.fail(sender, "Unknown weapon '" + ids[0] + "'! Use one of: " + String.join(", ", mod().weapons().ids()));
+        String variant = null;
+        if (variantWord != null) {
+            variant = WeaponVariants.resolve(WeaponVariants.ids(w.id()), variantWord);
+            if (variant == null) return Msg.fail(sender, WeaponVariants.unknown(w.id(), variantWord));
+        }
+        String baked = variant;
+        Consumer<PersistentDataContainer> userFill = fill;
+        fill = pdc -> {
+            userFill.accept(pdc);
+            if (baked != null) ItemData.putOverrides(pdc, Map.of(WeaponVariants.key(w.id()), baked));
+        };
         ItemStack held = p.getInventory().getItemInMainHand();
         Material base = RodItems.baseItem(w.info());
         if (held.getType() != base) return Msg.fail(sender, "Hold a " + base.getKey().getKey() + " in your main hand!");
@@ -266,12 +305,14 @@ public final class RodCommands {
             if (name != null) m.displayName(Component.text(name).decoration(TextDecoration.ITALIC, true).color(NamedTextColor.WHITE));
             else if (!m.hasDisplayName()) m.displayName(Component.text(w.info().displayName()));
         });
+        RodItems.applyVariant(held, w, variant, name);
         p.getInventory().setItemInMainHand(held);
         ItemData.Snapshot made = ItemData.read(held);
         String extra = made.getString(ArsenalIds.ITEM_TARGET_NAMES) != null ? " -> " + made.getString(ArsenalIds.ITEM_TARGET_NAMES)
                 : made.getString(ArsenalIds.ITEM_STASIS_X) != null ? " -> " + made.getString(ArsenalIds.ITEM_STASIS_X) + " "
                 + made.getString(ArsenalIds.ITEM_STASIS_Y) + " " + made.getString(ArsenalIds.ITEM_STASIS_Z) : "";
-        return Msg.ok(sender, "Linked the held item to " + w.id() + extra + " (" + uses + " use(s))");
+        return Msg.ok(sender, "Linked the held item to " + w.id() + (variant == null ? "" : " " + variant) + extra
+                + " (" + uses + " use(s))");
     }
 
     // ------------------------------------------------------------------ armed rods
@@ -321,7 +362,8 @@ public final class RodCommands {
             Msg.FEEDBACK.info(src, " " + r.id().substring(0, Math.min(8, r.id().length())) + "  " + r.weapon() + "  "
                     + r.blockX() + " " + (int) Math.floor(r.y()) + " " + r.blockZ() + "  " + r.dim()
                     + (r.ownerName() == null ? "" : "  by " + r.ownerName()) + (r.landed() ? "" : "  (flying)")
-                    + (r.hooked() == null ? "" : "  hooked"));
+                    + (r.hooked() == null ? "" : "  hooked")
+                    + (r.hasAim() ? "  aim " + r.aimBlock()[0] + " " + r.aimBlock()[1] + " " + r.aimBlock()[2] : ""));
         }
         return rods.size();
     }

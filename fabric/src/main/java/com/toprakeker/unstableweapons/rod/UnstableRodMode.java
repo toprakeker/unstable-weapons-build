@@ -40,8 +40,11 @@ import net.minecraft.util.math.Vec3d;
  * Unstable rod mode (default): every weapon rod owns its own bobber, a player can have many rods armed at once.
  * <ul>
  *   <li>Cast (rod not armed): a vanilla cast; the bobber is tagged with the rod and detached from the player's single
- *   vanilla hook slot, so casting the next rod does not reel or discard it. Where it comes to rest is the rod's
- *   target ({@link RodBook} entry, saved in ArsenalState section "rods" and mirrored into the rod's item data).</li>
+ *   vanilla hook slot, so casting the next rod does not reel or discard it. The rod's target is the block the
+ *   player LOOKED AT when casting (server raycast from the eye, global rod.aimRange blocks, first non-air block,
+ *   chunks loaded on the way); only when nothing is hit it is where the bobber comes to rest. Saved in the
+ *   {@link RodBook} entry (ArsenalState section "rods") and mirrored into the rod's item data; the bobber stays out
+ *   as the visible "armed" marker.</li>
  *   <li>Use again (rod armed): the rod's weapon fires at ITS bobber (hooked entity: at that entity), the bobber goes,
  *   one use is spent; the rod breaks after its last use (durability 1-64, infinite rods never break).</li>
  *   <li>The armed target is data: it survives death, logout and restarts. The bobber entity itself is only the
@@ -133,11 +136,16 @@ public final class UnstableRodMode implements RodMode {
         ArmedRod r = book.arm(u.itemUuid(), player.getUuidAsString(), player.getName().getString(), u.weapon().id(),
                 d.getString(ArsenalIds.ITEM_BOBBER_DIM, "minecraft:overworld"), d.getDouble(ArsenalIds.ITEM_BOBBER_X, 0),
                 d.getDouble(ArsenalIds.ITEM_BOBBER_Y, 0), d.getDouble(ArsenalIds.ITEM_BOBBER_Z, 0));
+        if (d.getInt(ArsenalIds.ITEM_AIM_Y).isPresent()) {
+            r.aim(d.getString(ArsenalIds.ITEM_AIM_DIM, r.dim()), new int[] {d.getInt(ArsenalIds.ITEM_AIM_X, 0),
+                    d.getInt(ArsenalIds.ITEM_AIM_Y, 0), d.getInt(ArsenalIds.ITEM_AIM_Z, 0)});
+        }
         r.land();
         return r;
     }
 
     private ActionResult cast(RodUse u, ServerPlayerEntity player) {
+        int[] aim = lookedAt(player, u.world()); // before the cast: where the player looks right now
         FishingBobberEntity prev = player.fishHook;
         if (prev != null) {
             // our other rods' bobbers stay out; a plain rod's bobber goes (one vanilla bobber per player)
@@ -151,11 +159,46 @@ public final class UnstableRodMode implements RodMode {
         mark(hook);
         ArmedRod a = book.arm(u.itemUuid(), player.getUuidAsString(), player.getName().getString(), u.weapon().id(),
                 dimId(u.world()), hook.getX(), hook.getY(), hook.getZ());
+        a.aim(dimId(u.world()), aim);
+        if (aim != null) {
+            ItemData.edit(u.stack(), d -> RodUnstableData.putAim(d, a));
+            UnstableWeapons.LOG.info("unstable rod {} ({}) aimed at {} {} {} by {}", a.id(), a.weapon(), aim[0], aim[1], aim[2],
+                    player.getName().getString());
+        }
         visuals.put(a.id(), hook);
         visualOwner.put(a.id(), player.getId());
         flight.put(a.id(), 0);
         save();
         return ActionResult.SUCCESS;
+    }
+
+    /** Most chunks one cast may load while looking for its target (each far unloaded chunk is a sync load). */
+    private static final int MAX_CHUNK_LOADS = 24;
+
+    /** The block the player looks at (eye ray, first non-air block within rod.aimRange), or null. */
+    static int[] lookedAt(ServerPlayerEntity player, ServerWorld world) {
+        var g = UnstableWeapons.get().config().global();
+        int range = g.schema().get("rod.aimRange") != null ? g.getInt("rod.aimRange") : 512;
+        if (range <= 0) return null;
+        Vec3d eye = player.getEyePos();
+        Vec3d dir = player.getRotationVec(1.0f);
+        java.util.Set<Long> ready = new java.util.HashSet<>();
+        int[] loads = {0};
+        BlockPos.Mutable m = new BlockPos.Mutable();
+        return com.toprakeker.unstableweapons.common.rod.RodAim.trace(eye.x, eye.y, eye.z, dir.x, dir.y, dir.z, range,
+                world.getBottomY(), world.getTopYInclusive(), (x, y, z) -> {
+                    long key = ChunkPos.toLong(x >> 4, z >> 4);
+                    if (!ready.contains(key)) {
+                        if (!world.isChunkLoaded(key)) {
+                            if (loads[0]++ >= MAX_CHUNK_LOADS) return com.toprakeker.unstableweapons.common.rod.RodAim.Cell.UNKNOWN;
+                            world.getChunk(x >> 4, z >> 4); // loads (or generates) it
+                        }
+                        ready.add(key);
+                    }
+                    return world.getBlockState(m.set(x, y, z)).isAir()
+                            ? com.toprakeker.unstableweapons.common.rod.RodAim.Cell.AIR
+                            : com.toprakeker.unstableweapons.common.rod.RodAim.Cell.SOLID;
+                });
     }
 
     private static void mark(FishingBobberEntity b) {
@@ -185,7 +228,8 @@ public final class UnstableRodMode implements RodMode {
             vis.discard();
         }
         book.disarm(rodId);
-        ServerWorld world = server.getWorld(RegistryKey.of(RegistryKeys.WORLD, Identifier.of(armed.dim())));
+        String targetDim = armed.hasAim() && armed.aimDim() != null ? armed.aimDim() : armed.dim();
+        ServerWorld world = server.getWorld(RegistryKey.of(RegistryKeys.WORLD, Identifier.of(targetDim)));
         Weapon weapon = UnstableWeapons.get().weapons().get(armed.weapon());
         ServerPlayerEntity player = shooter instanceof ServerPlayerEntity p ? p : null;
         FireResult result;
@@ -196,7 +240,12 @@ public final class UnstableRodMode implements RodMode {
             BlockPos block;
             Vec3d point;
             Entity hooked = armed.hooked() != null ? findEntity(armed.hooked()) : null;
-            if (hooked != null && hooked.isAlive() && hooked.getEntityWorld() == world) {
+            if (hooked != null && hooked.isAlive()) data.putString(ArsenalIds.ITEM_HOOKED, hooked.getUuidAsString());
+            if (armed.hasAim()) { // the block the caster looked at (the hooked entity stays the victim of mafia / thorns)
+                int[] a = armed.aimBlock();
+                block = new BlockPos(a[0], a[1], a[2]);
+                point = FireRequest.topCentre(block);
+            } else if (hooked != null && hooked.isAlive() && hooked.getEntityWorld() == world) {
                 block = hooked.getBlockPos().down();
                 point = new Vec3d(hooked.getX(), hooked.getY(), hooked.getZ());
                 data.putString(ArsenalIds.ITEM_HOOKED, hooked.getUuidAsString());
@@ -212,6 +261,12 @@ public final class UnstableRodMode implements RodMode {
             String name = weapon.info().displayName();
             if (stack != null && player != null) {
                 spend(player, stack, hand, rodId, name, block, result);
+            } else if (stack == null && armed.owner() != null) {
+                // fired without the item (/orbital rods fire): the owner's rod is used up all the same
+                ServerPlayerEntity owner = server.getPlayerManager().getPlayer(UUID.fromString(armed.owner()));
+                ItemStack rod = RodItems.find(owner, rodId);
+                if (rod != null) spendElsewhere(owner, rod, rodId);
+                if (player != null) feedback(player, Text.literal(name + " fired at " + block.toShortString()).formatted(Formatting.GOLD));
             } else if (player != null) {
                 feedback(player, Text.literal(name + " fired at " + block.toShortString()).formatted(Formatting.GOLD));
             }
@@ -239,6 +294,22 @@ public final class UnstableRodMode implements RodMode {
                     .formatted(Formatting.GOLD));
         }
         if (!result.fired()) feedback(player, Text.literal(result.message()).formatted(Formatting.RED));
+    }
+
+    /** A use of a rod that is somewhere in the owner's inventory (fired by command): used up = removed at once. */
+    private void spendElsewhere(ServerPlayerEntity owner, ItemStack rod, String rodId) {
+        NbtCompound d = ItemData.read(rod);
+        boolean infinite = RodItems.infinite(d);
+        RodUses.AfterFire after = RodUses.afterFire(book.usesLeft(rodId, RodItems.uses(d)), infinite);
+        ItemData.edit(rod, RodUnstableData::clearBobber);
+        if (after.broken()) {
+            ArsenalState.get(server).burn(rodId);
+            book.forgetUses(rodId);
+            RodItems.breakRod(owner, rodId);
+        } else {
+            if (!infinite) book.setUses(rodId, after.left());
+            RodItems.applyUses(rod, after.left(), infinite);
+        }
     }
 
     /** Removes an entry without firing (rod used up, admin clear). */
@@ -312,8 +383,10 @@ public final class UnstableRodMode implements RodMode {
         if (owner != null) {
             Weapon w = UnstableWeapons.get().weapons().get(r.weapon());
             String name = w == null ? r.weapon() : w.info().displayName();
-            feedback(owner, Text.literal(name + " armed at " + r.blockX() + " " + (int) Math.floor(r.y()) + " " + r.blockZ())
-                    .formatted(Formatting.YELLOW));
+            int[] a = r.aimBlock();
+            String at = a != null ? a[0] + " " + a[1] + " " + a[2]
+                    : r.blockX() + " " + (int) Math.floor(r.y()) + " " + r.blockZ();
+            feedback(owner, Text.literal(name + " armed at " + at).formatted(Formatting.YELLOW));
         }
         return true;
     }

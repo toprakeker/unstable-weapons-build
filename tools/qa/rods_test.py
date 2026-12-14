@@ -9,6 +9,7 @@ Tests (each prints PASS/FAIL):
   persist   rods with 2 uses armed at 3 spots; death (keep_inventory) -> fire one; logout/login -> fire one;
             full server restart -> fire the last; the 2-use rod breaks on its second shot
   infinite  give ... true: never breaks
+  aim       cast looking at a block 110 away, reel looking away: the strike lands on the looked-at block
   vanilla   /oconfig rod vanilla: fires at the crosshair, one bobber per player
   weapons   nuke, wither, wolf, stasis, boss, thorns, mafia rods each fire at their own bobber (if registered)
   commands  link (+ thorns/stasis linked data), personal displayName / feedback, durability=N, presets
@@ -257,6 +258,30 @@ def t_persist(c, restart):
     c.chat(P, "/orbital settings systems osc durability 1")
 
 
+def t_aim(c):
+    """Cast while looking at a pillar 110 blocks away, reel looking elsewhere: the strike hits the pillar block."""
+    r = c.r
+    prep(c)
+    c.s.send("forceload add -2 108 2 112")
+    time.sleep(1)
+    c.s.send(f"fill 0 {GROUND + 1} 110 0 {GROUND + 6} 110 minecraft:stone")
+    c.s.send(f"orbital give {P} stab 1 stab.depth=6")
+    time.sleep(1)
+    c.slot(P, 0)
+    c.look(P, 0.5, GROUND + 4.5, 110.5)
+    m = c.s.mark()
+    c.use(P, 2.0)
+    aimed = c.s.wait_for(r"unstable rod \S+ \(stab\) aimed at (-?\d+) (-?\d+) (-?\d+)", 5, m)
+    got = (int(aimed.group(1)), int(aimed.group(2)), int(aimed.group(3))) if aimed else None
+    r.check("aim: the cast records the looked-at block 110 away", got == (0, GROUND + 4, 110), str(got))
+    f = reel(c, 0, look=(-30, STAND, -30))
+    r.check("aim: reel looking away fires at the looked-at block", f is not None and (f[0], f[1], f[2]) == (0, GROUND + 4, 110),
+            str(f))
+    time.sleep(0.5)
+    r.check("aim: the rod is gone right after its shot (single use)", not c.holds(P, 0))
+    c.s.send("forceload remove -2 108 2 112")
+
+
 def t_infinite(c):
     r = c.r
     prep(c)
@@ -495,7 +520,8 @@ def main():
         s.send(f"op {P}")
         time.sleep(1)
         only = set(x for x in a.only.split(",") if x)
-        tests = [("multi", lambda: t_multi(c)), ("infinite", lambda: t_infinite(c)), ("vanilla", lambda: t_vanilla(c)),
+        tests = [("multi", lambda: t_multi(c)), ("aim", lambda: t_aim(c)), ("infinite", lambda: t_infinite(c)),
+                 ("vanilla", lambda: t_vanilla(c)),
                  ("commands", lambda: t_commands(c)), ("weapons", lambda: t_weapons(c)),
                  ("persist", lambda: t_persist(c, restart))]
         for name, fn in tests:

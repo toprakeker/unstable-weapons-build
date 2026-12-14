@@ -9,7 +9,9 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.toprakeker.unstableweapons.UnstableWeapons;
 import com.toprakeker.unstableweapons.common.ArsenalIds;
+import com.toprakeker.unstableweapons.common.HelpText;
 import com.toprakeker.unstableweapons.common.Recipe;
+import com.toprakeker.unstableweapons.common.rod.WeaponVariants;
 import com.toprakeker.unstableweapons.common.config.ArsenalSchemas;
 import com.toprakeker.unstableweapons.common.settings.SettingKey;
 import com.toprakeker.unstableweapons.common.settings.Settings;
@@ -39,6 +41,7 @@ import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
@@ -48,9 +51,10 @@ import net.minecraft.util.math.BlockPos;
  * permissions trust, nullTotem, settings displayName/preset, ...) by adding a method and one {@code root.then(...)}
  * line in {@link #register}. Weapon systems get their settings commands automatically from ArsenalSchemas.
  * <pre>
- * /orbital strike &lt;pos&gt; &lt;weapon&gt;            (op)    fire at a block with the current settings
- * /orbital strike crosshair &lt;weapon&gt;       (trusted) fire at the block you look at
- * /orbital give &lt;targets&gt; &lt;weapon&gt; [amount] [key=value ...]   (op) one-use weapon items, optional overrides
+ * /orbital [help [&lt;page&gt;|&lt;weapon&gt;]]       (everyone) clickable chat guide
+ * /orbital strike &lt;pos&gt; &lt;weapon&gt; [variant]  (op)    fire at a block with the current settings
+ * /orbital strike crosshair &lt;weapon&gt; [variant] (trusted) fire at the block you look at
+ * /orbital give &lt;targets&gt; &lt;weapon&gt; [variant] [amount] [infinite] [key=value ...]   one-use weapon items
  * /orbital link &lt;weapon&gt; | link stasis [&lt;pos&gt;]   (op) turn the held rod / crossbow into a weapon
  * /orbital settings systems &lt;system&gt; &lt;key...&gt; [value] | list | reset   (op)
  * /orbital wither stop                    (op) stop every running wither cannon strike
@@ -84,6 +88,16 @@ public final class OrbitalCommand {
 
     public static void register(CommandDispatcher<ServerCommandSource> d) {
         LiteralArgumentBuilder<ServerCommandSource> root = CommandManager.literal("orbital");
+        root.executes(c -> bare(c.getSource()));
+        root.then(CommandManager.literal("help").executes(c -> help(c.getSource(), "1"))
+                .then(CommandManager.argument("topic", StringArgumentType.word())
+                        .suggests((c, b) -> {
+                            List<String> topics = new java.util.ArrayList<>();
+                            for (int i = 1; i <= HelpText.PAGES; i++) topics.add(String.valueOf(i));
+                            if (user(c.getSource())) topics.addAll(mod().weapons().ids());
+                            return SettingsCommands.suggestMatching(topics, b);
+                        })
+                        .executes(c -> help(c.getSource(), StringArgumentType.getString(c, "topic")))));
         root.then(strike());
         RodCommands.register(root); // give, link, rods, personal settings + presets, permissions trust (rods agent)
         root.then(settings());
@@ -118,28 +132,85 @@ public final class OrbitalCommand {
     private static LiteralArgumentBuilder<ServerCommandSource> strike() {
         return CommandManager.literal("strike").requires(OrbitalCommand::user)
                 .then(CommandManager.literal("crosshair").then(CommandManager.argument("weapon", StringArgumentType.word())
-                        .suggests(WEAPONS).executes(c -> {
-                            ServerPlayerEntity p = c.getSource().getPlayerOrThrow();
-                            BlockPos target = Targeting.lookedAtBlock(p);
-                            if (target == null) return Msg.fail(c.getSource(), "No block in crosshair!");
-                            return strike(c, target);
-                        })))
+                        .suggests(WEAPONS).executes(c -> crosshair(c, null))
+                        .then(CommandManager.argument("variant", StringArgumentType.word()).suggests(RodCommands.VARIANTS)
+                                .executes(c -> crosshair(c, StringArgumentType.getString(c, "variant"))))))
                 .then(CommandManager.argument("pos", BlockPosArgumentType.blockPos()).requires(OrbitalCommand::admin)
                         .then(CommandManager.argument("weapon", StringArgumentType.word()).suggests(WEAPONS)
-                                .executes(c -> strike(c, BlockPosArgumentType.getBlockPos(c, "pos")))));
+                                .executes(c -> strike(c, BlockPosArgumentType.getBlockPos(c, "pos"), null))
+                                .then(CommandManager.argument("variant", StringArgumentType.word()).suggests(RodCommands.VARIANTS)
+                                        .executes(c -> strike(c, BlockPosArgumentType.getBlockPos(c, "pos"),
+                                                StringArgumentType.getString(c, "variant"))))));
     }
 
-    private static int strike(CommandContext<ServerCommandSource> c, BlockPos target) {
+    private static int crosshair(CommandContext<ServerCommandSource> c, String variant) throws CommandSyntaxException {
+        ServerPlayerEntity p = c.getSource().getPlayerOrThrow();
+        BlockPos target = Targeting.lookedAtBlock(p);
+        if (target == null) return Msg.fail(c.getSource(), "No block in crosshair!");
+        return strike(c, target, variant);
+    }
+
+    private static int strike(CommandContext<ServerCommandSource> c, BlockPos target, String variantWord) {
         ServerCommandSource src = c.getSource();
         Weapon w = mod().weapons().get(StringArgumentType.getString(c, "weapon"));
         if (w == null) return Msg.fail(src, "Unknown weapon! Use one of: " + String.join(", ", mod().weapons().ids()));
+        NbtCompound data = new NbtCompound();
+        if (variantWord != null) {
+            String variant = WeaponVariants.resolve(WeaponVariants.ids(w.id()), variantWord);
+            if (variant == null) return Msg.fail(src, WeaponVariants.unknown(w.id(), variantWord));
+            ItemData.putOverrides(data, Map.of(WeaponVariants.key(w.id()), variant)); // this strike only
+        }
         var weapons = mod().weapons();
         FireResult r = weapons.fire(w, new FireRequest(src.getWorld(), target, FireRequest.topCentre(target),
-                src.getEntity(), weapons.settingsFor(w, new NbtCompound()), new NbtCompound(), FireRequest.Source.COMMAND));
+                src.getEntity(), weapons.settingsFor(w, data), data, FireRequest.Source.COMMAND));
         if (!r.fired()) return Msg.fail(src, r.message());
         Msg.ok(src, "Orbital " + w.id() + " fired at " + target.getX() + " " + target.getY() + " " + target.getZ()
                 + " (" + r.message() + ")");
         return Math.max(1, r.spawned());
+    }
+
+    // ---------------------------------------------------------------- help
+
+    /** Bare {@code /orbital}: prints help page 1 (the one hook a main menu replaces). */
+    static int bare(ServerCommandSource src) {
+        return help(src, "1");
+    }
+
+    /** {@code /orbital help [<page>|<weapon>]}. */
+    static int help(ServerCommandSource src, String topic) {
+        ServerPlayerEntity p = src.getPlayer();
+        HelpText.Viewer v = new HelpText.Viewer(p == null ? null : p.getName().getString(), admin(src), user(src));
+        List<HelpText.Line> lines;
+        if (topic.matches("\\d+")) {
+            lines = HelpText.page(Integer.parseInt(topic), mod().weapons().ids(), v);
+        } else {
+            Weapon w = RodCommands.weapon(topic);
+            if (w == null) return Msg.fail(src, "Unknown help topic '" + topic + "'! Use a page number or one of: "
+                    + String.join(", ", mod().weapons().ids()));
+            if (!v.user() && !v.admin()) {
+                lines = HelpText.guest();
+            } else {
+                Settings sys = mod().config().system(w.info().system());
+                lines = HelpText.weapon(w.id(), w.info().displayName(), sys == null ? null : sys.schema(),
+                        k -> sys == null ? null : sys.format(k), v);
+            }
+        }
+        for (HelpText.Line line : lines) src.sendFeedback(() -> render(line), false);
+        return lines.size();
+    }
+
+    static Text render(HelpText.Line line) {
+        net.minecraft.text.MutableText out = Text.empty();
+        for (HelpText.Seg s : line.segs()) {
+            Formatting color = Formatting.byName(s.color());
+            out.append(Text.literal(s.text()).styled(st -> {
+                var r = st.withColor(color == null ? Formatting.WHITE : color);
+                if (s.suggest() != null) r = r.withClickEvent(new net.minecraft.text.ClickEvent.SuggestCommand(s.suggest()));
+                if (s.hover() != null) r = r.withHoverEvent(new net.minecraft.text.HoverEvent.ShowText(Text.literal(s.hover())));
+                return r;
+            }));
+        }
+        return out;
     }
 
     /** "nuke.size=5 shots=3" checked against the weapon's system schema. @return error or null */

@@ -42,6 +42,11 @@ public final class ArsenalIds {
     public static final String ITEM_BOBBER_X = "bobber_x";
     public static final String ITEM_BOBBER_Y = "bobber_y";
     public static final String ITEM_BOBBER_Z = "bobber_z";
+    /** Unstable rods: the block the caster looked at when casting (the strike target; none = the bobber). */
+    public static final String ITEM_AIM_DIM = "aim_dim";
+    public static final String ITEM_AIM_X = "aim_x";
+    public static final String ITEM_AIM_Y = "aim_y";
+    public static final String ITEM_AIM_Z = "aim_z";
     /** Only in FireRequest.itemData of a rod shot: uuid of the entity the rod's bobber hooked (mafia rod). */
     public static final String ITEM_HOOKED = "hooked";
 

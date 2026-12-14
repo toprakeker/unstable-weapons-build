@@ -20,6 +20,9 @@ public final class ArmedRod {
     private double z;
     private boolean landed;
     private String hooked;
+    /** The block the caster looked at when casting (dimension + block), or null: then the bobber is the target. */
+    private String aimDim;
+    private int[] aim;
 
     public ArmedRod(String id, String owner, String ownerName, String weapon, String dim, double x, double y, double z) {
         this.id = id;
@@ -105,6 +108,31 @@ public final class ArmedRod {
         return true;
     }
 
+    /** Sets the looked-at target block (null clears it). */
+    public void aim(String dimension, int[] block) {
+        if (block == null || dimension == null) {
+            aimDim = null;
+            aim = null;
+        } else {
+            aimDim = dimension;
+            aim = new int[] {block[0], block[1], block[2]};
+        }
+    }
+
+    /** True when the rod has a looked-at target block (it then fires there, not at the bobber). */
+    public boolean hasAim() {
+        return aim != null;
+    }
+
+    /** Looked-at target block {x, y, z}, or null. */
+    public int[] aimBlock() {
+        return aim == null ? null : aim.clone();
+    }
+
+    public String aimDim() {
+        return aimDim;
+    }
+
     public void setOwner(String uuid, String name) {
         owner = uuid;
         ownerName = name;
@@ -130,6 +158,12 @@ public final class ArmedRod {
         m.put("z", z);
         m.put("landed", landed);
         if (hooked != null) m.put("hooked", hooked);
+        if (aim != null) {
+            m.put("aimDim", aimDim);
+            m.put("aimX", aim[0]);
+            m.put("aimY", aim[1]);
+            m.put("aimZ", aim[2]);
+        }
         return m;
     }
 
@@ -144,6 +178,11 @@ public final class ArmedRod {
         Object l = m.get("landed");
         r.landed = l instanceof Boolean b ? b : l != null && (l.toString().equals("1") || l.toString().equalsIgnoreCase("true"));
         r.hooked = str(m.get("hooked"));
+        Double ax = num(m.get("aimX")), ay = num(m.get("aimY")), az = num(m.get("aimZ"));
+        String ad = str(m.get("aimDim"));
+        if (ax != null && ay != null && az != null && ad != null) {
+            r.aim(ad, new int[] {(int) Math.floor(ax), (int) Math.floor(ay), (int) Math.floor(az)});
+        }
         return r;
     }
 
@@ -163,7 +202,7 @@ public final class ArmedRod {
 
     @Override
     public String toString() {
-        return String.format(java.util.Locale.ROOT, "%s %s at %s %.1f %.1f %.1f%s", id, weapon, dim, x, y, z,
-                landed ? "" : " (flying)");
+        return String.format(java.util.Locale.ROOT, "%s %s at %s %.1f %.1f %.1f%s%s", id, weapon, dim, x, y, z,
+                landed ? "" : " (flying)", aim == null ? "" : " aim " + aim[0] + " " + aim[1] + " " + aim[2]);
     }
 }

@@ -39,6 +39,21 @@ public final class RodItems {
         return stack;
     }
 
+    /**
+     * Shows the variant baked into the item (its override of the weapon's variant key, e.g. nuke.type=rings):
+     * name "Nuke Shot (Rings)" (no suffix for default) and a "Variant: Rings" lore line. No variant: unchanged.
+     *
+     * @param baseName personal display name or null (= the weapon's default name)
+     */
+    public static void applyVariant(ItemStack stack, Weapon w, String variant, String baseName) {
+        if (variant == null || variant.isEmpty()) return;
+        String base = baseName != null && !baseName.isBlank() ? baseName : w.info().displayName();
+        stack.set(DataComponentTypes.CUSTOM_NAME, Text.literal(com.toprakeker.unstableweapons.common.rod.WeaponVariants.displayName(base, variant)));
+        String lore = com.toprakeker.unstableweapons.common.rod.WeaponVariants.loreLine(variant);
+        stack.set(DataComponentTypes.LORE, new net.minecraft.component.type.LoreComponent(java.util.List.of(
+                Text.literal(lore).styled(s -> s.withColor(net.minecraft.util.Formatting.GRAY).withItalic(false)))));
+    }
+
     /** Writes uses left / infinite to the item and shows them on the damage bar (fishing rods only). */
     public static void applyUses(ItemStack stack, int left, boolean infinite) {
         ItemData.edit(stack, d -> {
@@ -66,6 +81,30 @@ public final class RodItems {
         ItemStack off = p.getOffHandStack();
         if (!off.isEmpty() && uuid.equals(ItemData.uuid(ItemData.read(off)))) return off;
         return null;
+    }
+
+    /**
+     * Removes the rod with this uuid from the player's inventory at once, with the vanilla item-break sound and
+     * particles (a rod in a hand breaks like a worn-out tool). Infinite rods stay.
+     *
+     * @return true when a rod was removed
+     */
+    public static boolean breakRod(ServerPlayerEntity p, String uuid) {
+        ItemStack s = find(p, uuid);
+        if (s == null || infinite(ItemData.read(s))) return false;
+        if (s == p.getMainHandStack()) {
+            VanillaRodMode.destroy(p, net.minecraft.util.Hand.MAIN_HAND, s);
+        } else if (s == p.getOffHandStack()) {
+            VanillaRodMode.destroy(p, net.minecraft.util.Hand.OFF_HAND, s);
+        } else {
+            var inv = p.getInventory();
+            for (int i = 0; i < inv.size(); i++) {
+                if (inv.getStack(i) == s) inv.setStack(i, ItemStack.EMPTY);
+            }
+            p.getEntityWorld().playSound(null, p.getX(), p.getY(), p.getZ(), net.minecraft.sound.SoundEvents.ENTITY_ITEM_BREAK.value(),
+                    net.minecraft.sound.SoundCategory.PLAYERS, 0.8f, 0.8f + p.getEntityWorld().random.nextFloat() * 0.4f);
+        }
+        return true;
     }
 
     /** Base item the weapon is built on. */

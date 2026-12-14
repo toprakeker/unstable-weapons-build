@@ -48,7 +48,8 @@ public final class VanillaRodMode implements RodMode {
         PlayerFishEvent.State s = event.getState();
         boolean cast = s == PlayerFishEvent.State.FISHING;
         if (!cast && !isReel(s)) return;
-        if (state.isBurned(u.itemUuid())) {
+        boolean infinite = RodItems.infinite(u.data());
+        if (!infinite && state.isBurned(u.itemUuid())) {
             event.setCancelled(true);
             if (!cast && event.getHook() != null) event.getHook().remove();
             destroy(u.player(), u.hand());
@@ -57,7 +58,7 @@ public final class VanillaRodMode implements RodMode {
         WeaponInfo.Trigger trigger = u.weapon().info().trigger();
         if (trigger == WeaponInfo.Trigger.REEL) {
             if (cast) return; // vanilla cast
-            reel(event, u, state);
+            reel(event, u, state, infinite);
             return;
         }
         if (trigger != WeaponInfo.Trigger.CAST) return;
@@ -65,7 +66,7 @@ public final class VanillaRodMode implements RodMode {
             // reeling in after the cast: the rod breaks in every game mode, the strike still lands
             event.setCancelled(true);
             if (event.getHook() != null) event.getHook().remove();
-            destroy(u.player(), u.hand());
+            if (!infinite) destroy(u.player(), u.hand());
             return;
         }
         // !cast here: another rod's bobber is out (one bobber per player), this click reels it in the vanilla way;
@@ -83,7 +84,10 @@ public final class VanillaRodMode implements RodMode {
         int delay = (int) Math.round(plugin.config().global().getDouble("rod.delay") * 20) + 1;
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             scheduled.remove(u.itemUuid());
-            state.burn(u.itemUuid());
+            if (!infinite) {
+                state.burn(u.itemUuid());
+                RodItems.breakRod(Bukkit.getPlayer(playerId), u.itemUuid()); // single use: gone the moment it fires
+            }
             var weapons = plugin.weapons();
             weapons.fire(weapon, FireRequest.at(target, Bukkit.getPlayer(playerId), weapons.settingsFor(weapon, u.data()),
                     u.data(), FireRequest.Source.ROD));
@@ -91,7 +95,7 @@ public final class VanillaRodMode implements RodMode {
         // let the vanilla cast go ahead
     }
 
-    private void reel(PlayerFishEvent event, RodUse u, ArsenalState state) {
+    private void reel(PlayerFishEvent event, RodUse u, ArsenalState state, boolean infinite) {
         event.setCancelled(true);
         if (event.getHook() != null) event.getHook().remove();
         var weapons = UnstableWeaponsPlugin.get().weapons();
@@ -102,8 +106,10 @@ public final class VanillaRodMode implements RodMode {
             u.player().sendActionBar(Component.text("Target too far away or sky.", NamedTextColor.RED));
             return;
         }
-        state.burn(u.itemUuid());
-        destroy(u.player(), u.hand());
+        if (!infinite) {
+            state.burn(u.itemUuid());
+            destroy(u.player(), u.hand());
+        }
         weapons.fire(u.weapon(), FireRequest.at(target, u.player(), settings, u.data(), FireRequest.Source.ROD));
     }
 
