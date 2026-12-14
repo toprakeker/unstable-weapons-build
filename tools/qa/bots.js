@@ -26,6 +26,9 @@ function join(name, host, port) {
   // Paper sends the action bar as its own packet, which mineflayer does not turn into an event
   bot._client.on('action_bar', (p) => out({ ev: 'actionbar', name, text: JSON.stringify(p.text) }));
   bot.on('death', () => out({ ev: 'death', name }));
+  // a slot update sent through an open container (e.g. an item given by a chest-menu click) lands in that window's
+  // copy of the player inventory; mineflayer does not copy it back into bot.inventory when the server closes it
+  bot.on('windowClose', (w) => { if (w && w !== bot.inventory) bot.uwLastWindow = w; });
   bot.on('kicked', (reason) => out({ ev: 'kicked', name, reason: typeof reason === 'string' ? reason : JSON.stringify(reason) }));
   bot.on('end', (reason) => { out({ ev: 'end', name, reason: String(reason) }); delete bots[name]; });
   bot.on('error', (e) => out({ ev: 'error', name, error: String(e) }));
@@ -59,14 +62,19 @@ function itemInfo(it, slot) {
   let label = '';
   let lore = [];
   try { label = plain(it.customName); } catch (e) { label = ''; }
-  try { lore = (it.customLore || []).map(plain); } catch (e) { lore = []; }
-  if (it.components) {
-    for (const c of it.components) {
+  try { const l = it.customLore; if (Array.isArray(l)) lore = l.map(plain); } catch (e) { lore = []; }
+  try {
+    for (const c of (Array.isArray(it.components) ? it.components : [])) {
       if (c.type === 'custom_name' && !label) label = plain(c.data);
-      if (c.type === 'lore' && !lore.length) lore = (c.data || []).map(plain);
+      if (c.type === 'lore' && !lore.length) {
+        const d = Array.isArray(c.data) ? c.data : (c.data && Array.isArray(c.data.lines) ? c.data.lines : []);
+        lore = d.map(plain);
+      }
     }
-  }
-  return { slot, item: it.name, count: it.count, label: label || it.displayName, lore };
+  } catch (e) { /* keep what we have */ }
+  let display = '';
+  try { display = it.displayName; } catch (e) { display = it.name; }
+  return { slot, item: it.name, count: it.count, label: label || display, lore };
 }
 
 function state(name) {
@@ -132,7 +140,10 @@ rl.on('line', async (line) => {
       case 'inv': { // the bot's own inventory with item names and lore
         const items = [];
         b.inventory.slots.forEach((it, i) => { if (it) items.push(itemInfo(it, i)); });
-        out({ ev: 'inv', name: c.name, items, cursor: b.inventory.cursorItem ? itemInfo(b.inventory.cursorItem, -1) : null });
+        const viaWindow = [];
+        const lw = b.uwLastWindow;
+        if (lw) for (let i = lw.inventoryStart; i < lw.inventoryEnd; i++) if (lw.slots[i]) viaWindow.push(itemInfo(lw.slots[i], 9 + i - lw.inventoryStart));
+        out({ ev: 'inv', name: c.name, items, via_window: viaWindow, cursor: b.inventory.cursorItem ? itemInfo(b.inventory.cursorItem, -1) : null });
         break;
       }
       case 'exit': Object.values(bots).forEach((x) => x.quit()); setTimeout(() => process.exit(0), 500); break;

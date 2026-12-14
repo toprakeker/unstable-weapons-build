@@ -50,6 +50,7 @@ public final class HelpText {
         List<Line> out = new ArrayList<>();
         out.add(header("help", 0));
         out.add(Line.of(Seg.of("Weapons are handed out by an operator.", "white")));
+        out.add(Line.of(Seg.of("Menu (your armed rods, this help): ", "yellow"), Seg.cmd("/orbital", "aqua")));
         out.add(Line.of(Seg.of("Rods: ", "yellow"), Seg.of("cast while looking at the target, use again to fire; the rod breaks.", "white")));
         out.add(Line.of(Seg.of("You can use: ", "yellow"), Seg.cmd("/orbital recipes", "aqua"), Seg.of(" | ", "gray"),
                 Seg.cmd("/orbital craft nuke", "aqua"), Seg.of(" | ", "gray"), Seg.cmd("/orbital craft stab", "aqua")));
@@ -86,10 +87,12 @@ public final class HelpText {
     private static Line footer(int page) {
         if (page < PAGES) {
             return Line.of(Seg.of("More: ", "gray"), Seg.cmd("/orbital help " + (page + 1), "aqua"),
-                    Seg.of("   weapon details: ", "gray"), Seg.cmd("/orbital help <weapon>", "aqua"));
+                    Seg.of("   weapon details: ", "gray"), Seg.cmd("/orbital help <weapon>", "aqua"),
+                    Seg.of("   menu: ", "gray"), Seg.cmd("/orbital", "aqua"));
         }
         return Line.of(Seg.of("Back: ", "gray"), Seg.cmd("/orbital help 1", "aqua"),
-                Seg.of("   weapon details: ", "gray"), Seg.cmd("/orbital help <weapon>", "aqua"));
+                Seg.of("   weapon details: ", "gray"), Seg.cmd("/orbital help <weapon>", "aqua"),
+                Seg.of("   menu: ", "gray"), Seg.cmd("/orbital", "aqua"));
     }
 
     /** Page 1: getting weapons; page 2: using rods, weapons + variants, key commands. */

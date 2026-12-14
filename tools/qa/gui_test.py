@@ -180,13 +180,21 @@ def t_give(c):
     c.click(OP, "Give")
     gone = c.wait_window(OP, gone=True, timeout=5)
     r.check("give: menu closes after Give", not gone.get("open"), str(gone.get("title")))
-    time.sleep(0.5)
-    inv = c.inv(OP)
-    rods = [i for i in inv.get("items", []) if i.get("item") == "fishing_rod"]
-    r.check("give: rod in the inventory named 'Nuke Shot (Rings)'", any(i.get("label") == "Nuke Shot (Rings)" for i in rods),
-            str(rods)[:300])
-    r.check("give: rod lore 'Variant: Rings'", any(any("Variant: Rings" in l for l in i.get("lore", [])) for i in rods),
-            str(rods)[:300])
+    rods, inv = [], {}
+    for _ in range(12):  # the bot sees the slot update a moment after the screen closed
+        time.sleep(0.5)
+        inv = c.inv(OP)
+        rods = [i for i in inv.get("items", []) + inv.get("via_window", []) if i.get("item") == "fishing_rod"]
+        if rods:
+            break
+    data = " ".join(s.run(f"data get entity {OP} Inventory", 0.8))
+    r.check("give: server: a fishing rod named 'Nuke Shot (Rings)' with 'Variant: Rings' lore in the inventory",
+            "fishing_rod" in data and "Nuke Shot (Rings)" in data and "Variant: Rings" in data, data[-400:])
+    errs = [e for e in c.b.events if e.get("ev") == "error"][-2:]
+    r.check("give: the player sees the rod 'Nuke Shot (Rings)'", any(i.get("label") == "Nuke Shot (Rings)" for i in rods),
+            (str(rods) if rods else str(inv) + str(errs))[:400])
+    r.check("give: the player sees the lore 'Variant: Rings'",
+            any(any("Variant: Rings" in l for l in i.get("lore", [])) for i in rods), str(rods)[:300])
     r.check("give: server log 'menu: GuiOp got 1 nuke rings ... nuke.size=5'",
             s.wait_for(rf"menu: {OP} got 1 nuke rings.*nuke\.size=5", 5, m) is not None)
     if c.platform == "fabric":
@@ -280,7 +288,8 @@ def t_rods(c):
     c.click(OP, "Disarm all")
     time.sleep(0.5)
     r.check("rods: Disarm all empties the list", "No armed rods" in c.labels(c.window(OP)), str(c.labels(c.window(OP))))
-    r.check("rods: rods count 0", s.query("orbital rods count") == 0)
+    out = " ".join(s.run("orbital rods count", 0.8))
+    r.check("rods: rods count 0", re.search(r"\b0 armed rod", out) is not None, out[-120:])
     c.b.send(op="close", name=OP)
     s.send("orbital settings systems osc reset")
     time.sleep(3)
