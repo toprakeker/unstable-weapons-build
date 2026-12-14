@@ -273,7 +273,9 @@ class StabTypesTest {
         StabBudget b = new StabBudget();
         assertEquals(StabBudget.START, b.current());
         assertEquals(256, b.update(500, 0, 256), "target 0 = fixed cap");
-        int c = b.update(100, 40, 256); // twice as slow as wanted -> shrink in proportion
+        for (int i = 0; i < 40; i++) b.update(10, 40, 64); // fast ticks: grows up to the cap
+        assertEquals(64, b.current());
+        int c = b.update(100, 40, 256); // two and a half times slower than wanted -> shrink in proportion
         assertEquals((int) Math.floor(64 * 40 / 100.0), c);
         for (int i = 0; i < 20; i++) c = b.update(500, 40, 256);
         assertEquals(StabBudget.MIN, c, "never below MIN");

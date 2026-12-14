@@ -10,7 +10,7 @@ public final class StabBudget {
 
     public static final int MIN = 8;
     public static final int STEP = 8;
-    public static final int START = 64;
+    public static final int START = 16; // a stab TNT can cost several ms: start low, grow while ticks stay fast
 
     private int current = START;
 

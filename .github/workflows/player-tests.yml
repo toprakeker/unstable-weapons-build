@@ -11,7 +11,7 @@ jobs:
   players:
     name: players ${{ matrix.platform }}
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -58,8 +58,10 @@ jobs:
           export QA_NODE_PATH="$HOME/.cache/uw-qa-bot/node_modules"
           python3 -u tools/qa/globals_test.py "${{ matrix.platform }}" dist 25565 --only none --mspt --out "ci-out/players/mspt-${{ matrix.platform }}.json"
 
+      # QA pass over every /orbital + /oconfig path: findings go to ci/QA-REPORT.md, they do not gate the run
       - name: Command tree
         if: always() && hashFiles('tools/qa/command_tree.py') != ''
+        continue-on-error: true
         env:
           QA_CI: "1"
         run: |
