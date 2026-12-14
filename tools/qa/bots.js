@@ -22,6 +22,8 @@ function join(name, host, port) {
     out({ ev: position === 'game_info' ? 'actionbar' : 'msg', name, text });
   });
   bot.on('actionBar', (msg) => out({ ev: 'actionbar', name, text: msg.toString() }));
+  // Paper sends the action bar as its own packet, which mineflayer does not turn into an event
+  bot._client.on('action_bar', (p) => out({ ev: 'actionbar', name, text: JSON.stringify(p.text) }));
   bot.on('death', () => out({ ev: 'death', name }));
   bot.on('kicked', (reason) => out({ ev: 'kicked', name, reason: typeof reason === 'string' ? reason : JSON.stringify(reason) }));
   bot.on('end', (reason) => { out({ ev: 'end', name, reason: String(reason) }); delete bots[name]; });

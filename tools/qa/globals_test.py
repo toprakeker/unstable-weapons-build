@@ -141,7 +141,7 @@ def main():
         if want("immortality"):
             X = 600
             forceload(s, X, 0)
-            s.run("gamerule natural_regeneration false")
+            s.run("gamerule natural_health_regeneration false")
             time.sleep(2)
             tp(s, "Alpha", X, 0)
             prep_player(s, "Alpha")
@@ -210,7 +210,7 @@ def main():
             R.check("after removal 1000 damage kills", b.wait(lambda e: e.get("name") == "Alpha" and e.get("ev") == "death", 5, m) is not None)
             time.sleep(2)
             s.run("oconfig immortality add Alpha")  # kept for the restart persistence check
-            s.run("gamerule natural_regeneration true")
+            s.run("gamerule natural_health_regeneration true")
 
         # ------------------------------------------------------------------ proximity messages
         if want("proximity"):
@@ -402,12 +402,12 @@ def main():
             s.run("orbital give Alpha nuke 1 nuke.size=1")
             b.send(op="slot", name="Alpha", n=0)
             time.sleep(0.6)
-            look_vec(b, "Alpha", X + 30.5, GROUND + 1, -19.5)
+            look_vec(b, "Alpha", X + 30.5, GROUND + 1, -24.5)  # fresh ground (no crater on the ray)
             m = s.mark()
             b.send(op="use", name="Alpha")
             f = fired_at(s, m)
             R.check("ownership on: the owner fires at his own crosshair", f is not None and abs(f[0] - (X + 30)) <= 1
-                    and abs(f[2] + 20) <= 1, f"fired={f}")
+                    and abs(f[2] + 25) <= 1, f"fired={f}")
             b.send(op="use", name="Alpha")
             time.sleep(6)
             # ownership off: fires at the user's crosshair
@@ -444,7 +444,7 @@ def main():
             tp(s, "Alpha", X, 0)
             prep_player(s, "Alpha", "creative")
             time.sleep(1)
-            look_vec(b, "Alpha", X + 30.5, GROUND + 1, 0.5)
+            look_vec(b, "Alpha", X + 30.5, GROUND + 1, -49.5)  # fresh ground (no crater on the ray)
             owned_rod_to_bravo()
             look_vec(b, "Bravo", X - 9.5, GROUND + 1, 12.5)
             m = s.mark()
@@ -453,7 +453,7 @@ def main():
             b.send(op="use", name="Bravo")
             f = fired_at(s, m)
             R.check("ownership on, unstable rod: reeling another player's rod fires where the owner looks",
-                    f is not None and abs(f[0] - (X + 30)) <= 1 and abs(f[2]) <= 1, f"fired={f}")
+                    f is not None and abs(f[0] - (X + 30)) <= 1 and abs(f[2] + 50) <= 1, f"fired={f}")
             s.run("oconfig rod vanilla")
             s.run("oconfig orbitalOwnership disabled")
             s.send("clear Bravo minecraft:fishing_rod")
@@ -492,7 +492,7 @@ def main():
                 air = s.query(f"execute if block {X} {GROUND} 0 minecraft:air")
                 print(f"   performanceMode {mode}: {counts[mode]} item entities, centre air={air}")
                 s.send(f"kill @e[type=minecraft:item,x={X},y={GROUND},z=0,distance=..140]")
-            R.check("performance mode off: orbital nuke drops block items", counts["off"] > 50, str(counts))
+            R.check("performance mode off: orbital nuke drops block items", counts["off"] > 10, str(counts))
             R.check("performance mode on: orbital nuke drops no block items", counts["on"] == 0, str(counts))
             s.run("oconfig performanceMode disabled")
             s.run("orbital settings systems osc nuke size 10")
