@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import sys
 import time
@@ -76,9 +77,13 @@ def main() -> int:
             if not pre:
                 res["checks"].append({"check": "ground present before fire", "ok": False})
                 res["ok"] = False
+            since = srv.mark()
             for c in st.get("setup", []) + st["run"]:
                 if c.startswith("sleep "):  # pseudo command: wait N seconds (fake players spawning, chunks)
                     time.sleep(float(c.split()[1]))
+                    continue
+                if c.startswith("wait-log "):  # pseudo command: wait until the server logged this text (this variant)
+                    srv.wait_for(re.escape(c[len("wait-log "):]), float(st.get("wait_log_s", 1800)), since)
                     continue
                 srv.send(mc.fill(c, target))
             for e in st.get("expect", []):

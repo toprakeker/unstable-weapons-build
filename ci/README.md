@@ -94,7 +94,9 @@ Camera choice: `oblique`/`fixed` render from an invisible `item_display` named `
 vanilla never draws the local player unless the camera is on it, so the shooter is invisible there. Use
 `mode: player` + `perspective: back` when the player is the effect (wolves around the player, stasis teleport).
 
-`setup` (video and server test) may contain the pseudo command `sleep <seconds>` (e.g. after spawning fake players).
+`setup` (video and server test) may contain the pseudo command `sleep <seconds>` (e.g. after spawning fake players);
+a server test `run` also `wait-log <text>` (waits up to `wait_log_s`, default 1800, for that server log line, e.g.
+`wait-log stab columns done`, so the test does not `forceload remove` a shape that is still digging).
 
 Placeholders: `{x} {y} {z}` = target block (videos: 0 56 0, top of the flat world; server tests: one spot per
 variant), offsets like `{x+5}` / `{y-3}`, `{player}` = the CI player `CIBot` (op, offline account).
