@@ -40,6 +40,8 @@ public final class WeaponHooks {
             BarrelStasis.tick(server);
             StrikeLog.tick(server);
         });
+        net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) ->
+                ThornsMachines.onDeath(entity.getUuid()));
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             ThornsMachines.stopAll();
             Magazines.kill(null);

@@ -36,6 +36,7 @@ public final class WeaponSystems {
                 .add(SettingKey.integer("windCharges", 200, 0, 1000, "wind charges pushing each victim down")));
         ArsenalSchemas.system(new SettingsSchema(WeaponKeys.SYS_MAFIA)
                 .add(SettingKey.integer("depth", 19, 1, 512, "blocks below the world bottom the victim is sent to"))
+                .add(SettingKey.integer("windCharges", 200, 0, 1000, "wind charges fired down below the victim (Orbital+)"))
                 .add(SettingKey.integer("delay", 0, 0, 72_000, "ticks between the reel and the void")));
         ArsenalSchemas.system(new SettingsSchema(WeaponKeys.SYS_MAGAZINE)
                 .add(SettingKey.integer("interval", 20, 1, 72_000, "ticks between shots of fire sequence"))

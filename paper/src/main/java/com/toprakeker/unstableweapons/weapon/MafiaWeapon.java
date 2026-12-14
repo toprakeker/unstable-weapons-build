@@ -34,8 +34,10 @@ public final class MafiaWeapon implements Weapon {
         if (victim == null) victim = WeaponSupport.entity(HookMemory.take(req.shooter()));
         if (victim == null) victim = WeaponSupport.nearestLiving(req.point().toLocation(req.world()), 3.0, req.shooter());
         if (victim == null) return FireResult.fail("nothing hooked");
+        Location at = victim.getLocation();
         String name = sendToVoid(victim, req.settings().getInt("depth"));
-        return FireResult.ok(0, name + " sent to the void");
+        int charges = NullTotemWeapon.windCharges(at.getWorld(), at.getX(), at.getZ(), req.settings().getInt("windCharges"));
+        return FireResult.ok(charges, name + " sent to the void, " + charges + " wind charges");
     }
 
     public static String sendToVoid(Entity victim, int depth) {

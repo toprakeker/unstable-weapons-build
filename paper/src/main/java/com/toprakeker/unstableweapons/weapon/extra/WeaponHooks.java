@@ -29,6 +29,12 @@ public final class WeaponHooks {
         Bukkit.getPluginManager().registerEvents(new HookMemory(), plugin);
         Bukkit.getPluginManager().registerEvents(new TotemEvents(), plugin);
         Bukkit.getPluginManager().registerEvents(new BarrelStasis(), plugin);
+        Bukkit.getPluginManager().registerEvents(new org.bukkit.event.Listener() {
+            @org.bukkit.event.EventHandler(priority = org.bukkit.event.EventPriority.MONITOR)
+            public void onDeath(org.bukkit.event.entity.EntityDeathEvent e) {
+                ThornsMachines.onDeath(e.getEntity().getUniqueId());
+            }
+        }, plugin);
         Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             ThornsMachines.tick();
             Magazines.tick();

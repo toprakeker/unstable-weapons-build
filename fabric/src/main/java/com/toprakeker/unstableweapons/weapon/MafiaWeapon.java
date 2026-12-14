@@ -46,7 +46,9 @@ public final class MafiaWeapon implements Weapon {
         if (victim == null) return FireResult.fail("nothing hooked");
         int depth = req.settings().getInt("depth");
         String name = sendToVoid(victim, depth);
-        return FireResult.ok(0, name + " sent to the void");
+        int charges = NullTotemWeapon.windCharges((net.minecraft.server.world.ServerWorld) victim.getEntityWorld(), victim.getX(),
+                victim.getZ(), req.settings().getInt("windCharges"));
+        return FireResult.ok(charges, name + " sent to the void, " + charges + " wind charges");
     }
 
     /** Teleports to the void below the entity's column. @return the victim's name */

@@ -50,6 +50,11 @@ public final class ThornsMachines {
                 s.getDouble("damage.min"), s.getDouble("damage.max"), x, y, z));
     }
 
+    /** A target died (death event): every machine lets go of it, even if it respawns before the next hit. */
+    public static void onDeath(UUID id) {
+        for (Machine m : MACHINES) m.targets.remove(id);
+    }
+
     public static int stopAll() {
         int n = MACHINES.size();
         for (Machine m : MACHINES) finish(m, "stopped");

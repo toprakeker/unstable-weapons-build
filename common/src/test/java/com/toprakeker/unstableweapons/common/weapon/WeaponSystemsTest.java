@@ -23,6 +23,7 @@ class WeaponSystemsTest {
         assertEquals(20, cfg.system("nullTotem").getInt("delay"));
         assertEquals(200, cfg.system("nullTotem").getInt("windCharges"));
         assertEquals(19, cfg.system("mafia").getInt("depth"));
+        assertEquals(200, cfg.system("mafia").getInt("windCharges"));
         assertEquals(20, cfg.system("magazine").getInt("interval"));
         assertEquals(1.0, cfg.system("withercannon").getDouble("density"));
         assertEquals(0.0, cfg.system("railgun").getDouble("accuracy"));
