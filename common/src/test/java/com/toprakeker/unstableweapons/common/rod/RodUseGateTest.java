@@ -138,6 +138,39 @@ class RodUseGateTest {
     }
 
     @Test
+    void aClickDuringALagTickPassesWhenTheArrivalIsKnown() {
+        // CI (Fabric): reel at tick 100 fires a 484-TNT stab, tick 101 takes 4.5 s; the next cast arrived 1.2 s after
+        // the reel and was handled right after the lag tick (dt = 1). Handling time alone calls it a repeat.
+        RodUseGate g = new RodUseGate();
+        assertTrue(g.accept("r", 100, 10_000, 10_000, 50));
+        assertTrue(g.accept("r", 101, 14_600, 11_200, 50), "a deliberate click made during the lag tick");
+        RodUseGate blind = new RodUseGate();
+        assertTrue(blind.accept("r", 100, 10_000, 50));
+        assertFalse(blind.accept("r", 101, 14_600, 50), "without the arrival the fallback swallows it");
+    }
+
+    @Test
+    void repeatsQueuedDuringALagTickAreSwallowedByTheirArrival() {
+        // the button stays down after the reel: repeats arrive every 200 ms while tick 101 takes 4 s, then all are
+        // handled in one burst; the first of the burst is 4 s after the reel in handling time but 200 ms in arrival
+        RodUseGate g = new RodUseGate();
+        assertTrue(g.accept("r", 100, 10_000, 10_000, 50), "the reel");
+        for (int k = 1; k <= 20; k++) {
+            assertFalse(g.accept("r", 101, 14_050 + k, 10_000 + 200L * k, 50), "queued repeat " + k);
+        }
+        assertFalse(g.accept("r", 105, 14_300, 14_200, 50), "still held after the burst");
+        assertTrue(g.accept("r", 120, 15_200, 15_100, 50), "released, clicked again");
+    }
+
+    @Test
+    void arrivalWindowFollowsTheTickRate() {
+        RodUseGate g = new RodUseGate();
+        assertTrue(g.accept("r", 0, 0, 0, 200));
+        assertFalse(g.accept("r", 4, 800, 800, 200), "a held repeat at /tick rate 5 (4 ticks = 800 ms)");
+        assertTrue(g.accept("r", 20, 4000, 4000, 200));
+    }
+
+    @Test
     void oldEntriesAreDropped() {
         RodUseGate g = new RodUseGate();
         for (int i = 0; i < 2000; i++) assertTrue(g.accept("rod" + i, i * 10L, i * 500L, 50));

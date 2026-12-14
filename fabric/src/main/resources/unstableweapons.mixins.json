@@ -17,6 +17,8 @@
     "TotemOfNullMixin",
     "TotemPopMixin",
     "UnstableBobberMixin",
+    "UseItemArrivalMixin",
+    "UseItemHandlerArrivalMixin",
     "VelocityPacketMixin",
     "global.ImmortalityMixin",
     "global.PerformanceExplosionMixin",

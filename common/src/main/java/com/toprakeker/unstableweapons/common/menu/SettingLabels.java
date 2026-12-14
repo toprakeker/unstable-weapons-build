@@ -1,0 +1,209 @@
+package com.toprakeker.unstableweapons.common.menu;
+
+import com.toprakeker.unstableweapons.common.settings.SettingKey;
+import com.toprakeker.unstableweapons.common.settings.SettingType;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Plain-English names, units and +/- steps of the settings shown in the menus ("Explosion size" instead of
+ * "nuke.size"). Keys not listed here still get a menu button: the name is generated from the path
+ * ({@link MenuText#humanize}) and the unit guessed from the key's description, so every SettingKey declared in
+ * ArsenalSchemas is reachable without touching this file.
+ */
+public final class SettingLabels {
+
+    /** How a number is shown. TICKS are shown as ticks + seconds. */
+    public enum Unit {
+        NONE(""), TICKS("ticks"), SECONDS("s"), BLOCKS("blocks"), HP("HP"), MS("ms"), TIMES("x"), TNT("TNT");
+
+        public final String suffix;
+
+        Unit(String suffix) {
+            this.suffix = suffix;
+        }
+    }
+
+    /** name = button name, unit = number unit, step = +/- step (0 = automatic), hint = extra lore line (or null). */
+    public record Label(String name, Unit unit, double step, String hint) {
+    }
+
+    private static final Map<String, Label> LABELS = new HashMap<>();
+
+    private static void put(String scope, String path, String name, Unit unit, double step, String hint) {
+        LABELS.put(scope + ":" + path, new Label(name, unit, step, hint));
+    }
+
+    private static void put(String scope, String path, String name, Unit unit) {
+        put(scope, path, name, unit, 0, null);
+    }
+
+    private static void put(String scope, String path, String name) {
+        put(scope, path, name, Unit.NONE, 0, null);
+    }
+
+    static {
+        String g = "global";
+        put(g, "rod", "Rod mode", Unit.NONE, 0, "Unstable: cast to aim, use again to fire. Vanilla: fires right after the cast.");
+        put(g, "rod.delay", "Rod fire delay (vanilla mode)", Unit.SECONDS, 0.25, null);
+        put(g, "rod.aimRange", "Rod aim range", Unit.BLOCKS, 16, null);
+        put(g, "rod.glow", "Glowing rod bobbers");
+        put(g, "performanceMode", "Performance mode", Unit.NONE, 0, "Explosions of the weapons drop no items: less lag.");
+        put(g, "orbitalOwnership", "Weapon ownership", Unit.NONE, 0, "A weapon used by someone else fires where its owner looks.");
+        put(g, "pearl.disappear", "Pearls vanish on death");
+        put(g, "messages.proximity", "Proximity messages", Unit.NONE, 0, "Chat, join, leave and death messages only reach nearby players.");
+        put(g, "messages.proximity.range", "Proximity range", Unit.BLOCKS, 10, null);
+        put(g, "death.sound", "Death sound");
+        put(g, "death.kick", "Kick on death");
+        put(g, "death.sound.id", "Death sound (id)");
+        put(g, "death.sound.range", "Death sound range", Unit.BLOCKS, 50, null);
+        put(g, "deathban", "Death ban");
+        put(g, "deathban.duration", "Ban length");
+        put(g, "deathban.message", "Ban message");
+        put(g, "deathban.delay", "Ban delay", Unit.SECONDS, 1, null);
+        put(g, "deathban.deaths", "Deaths before the ban");
+        put(g, "recipe", "Crafting (/orbital craft)");
+        put(g, "recipe.nuke", "Nuke recipe");
+        put(g, "recipe.stab", "Stab recipe");
+        put(g, "totemStasis", "Totem stasis (barrels)");
+
+        String o = "osc";
+        put(o, "multi-dimensional", "Works in every dimension", Unit.NONE, 0, "Off: nuke and stab only work in the Overworld.");
+        put(o, "nuke.size", "Explosion size", Unit.NONE, 1, "Rings of TNT in a nuke (bigger = wider and heavier).");
+        put(o, "nuke.type", "Nuke shape");
+        put(o, "nuke.delay", "Nuke delay", Unit.TICKS);
+        put(o, "nuke.height", "Nuke drop height", Unit.BLOCKS, 4, null);
+        put(o, "nuke.fuse", "Nuke fuse", Unit.TICKS, 5, null);
+        put(o, "nuke.isolateStrikes", "Keep nuke shapes apart");
+        put(o, "nuke.audit", "Nuke audit log (debug)");
+        put(o, "stab.type", "Stab shape");
+        put(o, "stab.delay", "Stab delay", Unit.TICKS);
+        put(o, "stab.depth", "Stab depth", Unit.BLOCKS, 4, "0 = all the way down to bedrock.");
+        put(o, "stab.tntPerBlock", "TNT per level (single stab)", Unit.TNT, 1, null);
+        put(o, "stab.shapeTntPerBlock", "TNT per level (shaped stabs)", Unit.TNT, 1, null);
+        put(o, "stab.roofBlocks", "Stab roof blocks");
+        put(o, "stab.ignoreHurtCooldown", "Stab ignores hit cooldown");
+        put(o, "stab.columnInterval", "Time between stab columns", Unit.TICKS, 1, null);
+        put(o, "stab.columnsPerTick", "Stab columns at once", Unit.NONE, 1, null);
+        put(o, "stab.maxTntPerTick", "Most stab TNT per tick", Unit.TNT, 100, "0 = no limit.");
+        put(o, "stab.targetMspt", "Stab lag limit", Unit.MS, 5, "0 = no limit.");
+        put(o, "explosion.power", "Explosion power", Unit.NONE, 0.5, "4 = vanilla TNT.");
+        put(o, "explosion.damage", "Explosion damage", Unit.TIMES, 0.1, null);
+        put(o, "durability", "Uses per rod", Unit.NONE, 1, null);
+
+        put("wolf", "amount", "Wolves per strike", Unit.NONE, 10, null);
+        put("wolf", "delay", "Wolf delay", Unit.TICKS);
+        put("wolf", "armor", "Wolves wear armor");
+        put("wolf", "effects", "Wolf effects");
+
+        put("railgun", "amount", "Arrows per shot", Unit.NONE, 5, null);
+        put("railgun", "delay", "Railgun delay", Unit.TICKS, 2, null);
+        put("railgun", "velocity", "Arrow speed", Unit.NONE, 100, "Blocks per tick.");
+        put("railgun", "damage", "Arrow damage", Unit.HP, 100, null);
+        put("railgun", "precision", "Arrow spread", Unit.BLOCKS, 0.5, null);
+        put("railgun", "accuracy", "Aim offset", Unit.BLOCKS, 0.5, null);
+
+        put("stasis", "delay", "Teleport delay", Unit.TICKS);
+
+        String w = "withercannon";
+        put(w, "type", "Cannon pattern");
+        put(w, "shots", "Salvos", Unit.NONE, 1, null);
+        put(w, "skulls", "Skulls per salvo", Unit.NONE, 50, null);
+        put(w, "radius", "Landing radius", Unit.BLOCKS, 1, null);
+        put(w, "flightTicks", "Flight time", Unit.TICKS, 5, null);
+        put(w, "maxLiveSkulls", "Most skulls flying at once", Unit.NONE, 100, null);
+        put(w, "extraBlastPower", "Extra blast power", Unit.NONE, 0.5, null);
+        put(w, "aimRange", "Aim range", Unit.BLOCKS, 8, null);
+        put(w, "delay", "Cannon delay", Unit.TICKS);
+        put(w, "density", "Skull density", Unit.TIMES, 0.1, null);
+        put(w, "interval", "Time between salvos", Unit.TICKS, 5, "0 = automatic.");
+        put(w, "range", "Range", Unit.BLOCKS, 1, "0 = same as the landing radius.");
+        put(w, "shots-amount", "Salvos (override)", Unit.NONE, 1, "0 = use Salvos.");
+
+        put("boss", "type", "Boss");
+        put("boss", "amount", "Bosses per strike", Unit.NONE, 5, null);
+        put("boss", "delay", "Boss delay", Unit.TICKS);
+
+        put("thorns", "delay", "First hit after", Unit.TICKS);
+        put("thorns", "interval", "Time between hits", Unit.TICKS, 5, null);
+        put("thorns", "damage.min", "Smallest hit", Unit.HP, 0.1, null);
+        put("thorns", "damage.max", "Largest hit", Unit.HP, 0.1, null);
+        put("thorns", "duration", "Runs for", Unit.TICKS, 100, "0 = until every victim is dead.");
+
+        put("nullTotem", "delay", "Void delay", Unit.TICKS);
+        put("nullTotem", "windCharges", "Wind charges", Unit.NONE, 10, null);
+
+        put("mafia", "depth", "Void depth", Unit.BLOCKS, 1, "Blocks below the bottom of the world.");
+        put("mafia", "windCharges", "Wind charges", Unit.NONE, 10, null);
+        put("mafia", "delay", "Mafia delay", Unit.TICKS);
+
+        put("magazine", "interval", "Time between shots", Unit.TICKS, 5, null);
+        put("magazine", "rod", "Magazine rod fires");
+        put("magazine", "size", "Magazine size", Unit.NONE, 8, null);
+    }
+
+    private SettingLabels() {
+    }
+
+    /** Label of a key in a scope ("global" or a system id); generated when not in the table. */
+    public static Label of(String scope, SettingKey key) {
+        Label l = LABELS.get(scope + ":" + key.path());
+        if (l == null && key.path().equals("durability")) l = LABELS.get("osc:durability");
+        if (l == null) l = new Label(MenuText.humanize(key.path()), guessUnit(key), 0, null);
+        return l;
+    }
+
+    static Unit guessUnit(SettingKey key) {
+        if (key.type() != SettingType.INT && key.type() != SettingType.DOUBLE) return Unit.NONE;
+        String d = key.description() == null ? "" : key.description().toLowerCase(Locale.ROOT);
+        if (d.contains("ticks")) return Unit.TICKS;
+        if (d.contains("seconds")) return Unit.SECONDS;
+        if (d.contains("(hp)")) return Unit.HP;
+        if (d.contains(" ms") || d.contains("milliseconds")) return Unit.MS;
+        if (d.contains("blocks")) return Unit.BLOCKS;
+        return Unit.NONE;
+    }
+
+    /** "Rings in the nuke" etc: the key's own description, as a sentence. */
+    public static String description(SettingKey key) {
+        String d = key.description() == null ? "" : key.description().trim();
+        if (d.isEmpty()) return "";
+        d = MenuText.capital(d);
+        return d.endsWith(".") ? d : d + ".";
+    }
+
+    /** Friendly names of the weapon systems (settings pages). */
+    public static String systemName(String system) {
+        return switch (system) {
+            case "osc" -> "Nuke & Stab";
+            case "wolf" -> "Orbital Wolves";
+            case "railgun" -> "Railgun";
+            case "stasis" -> "Stasis";
+            case "withercannon" -> "Wither Cannon";
+            case "boss" -> "Boss Cannon";
+            case "thorns" -> "Thorns Machine";
+            case "nullTotem" -> "Totem of Null";
+            case "mafia" -> "Mafia Rod";
+            case "magazine" -> "Magazine";
+            default -> MenuText.humanize(system);
+        };
+    }
+
+    /** Icon item of a weapon system. */
+    public static String systemItem(String system) {
+        return switch (system) {
+            case "osc" -> "minecraft:tnt";
+            case "wolf" -> "minecraft:bone";
+            case "railgun" -> "minecraft:crossbow";
+            case "stasis" -> "minecraft:ender_pearl";
+            case "withercannon" -> "minecraft:wither_skeleton_skull";
+            case "boss" -> "minecraft:warden_spawn_egg";
+            case "thorns" -> "minecraft:cactus";
+            case "nullTotem" -> "minecraft:totem_of_undying";
+            case "mafia" -> "minecraft:lead";
+            case "magazine" -> "minecraft:chest";
+            default -> "minecraft:paper";
+        };
+    }
+}

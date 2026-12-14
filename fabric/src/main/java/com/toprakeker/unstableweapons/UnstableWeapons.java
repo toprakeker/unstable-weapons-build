@@ -139,6 +139,7 @@ public final class UnstableWeapons implements ModInitializer {
             OConfigCommand.register(dispatcher);
         });
         com.toprakeker.unstableweapons.global.Globals.register();
+        com.toprakeker.unstableweapons.menu.Menus.init(); // chest GUI: menu sessions, Weapon Menu star
         TraceRecorder.enableIfRequested();
         LOG.info("Unstable Weapons ready: weapons {}, rod modes {}, rod mode '{}'", weapons.ids(),
                 rodModes.all().stream().map(RodMode::id).toList(), rodModes.current().id());

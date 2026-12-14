@@ -37,9 +37,10 @@ public final class RodHandler {
         if (uuid == null) return ActionResult.PASS;
         WeaponInfo info = weapon.info();
         if (info.item() == WeaponInfo.ItemBase.FISHING_ROD && stack.isOf(Items.FISHING_ROD)) {
-            // one click = one rod action: the repeats of a held use button (every 4 ticks) are swallowed
+            // one click = one rod action: the repeats of a held use button (every 4 ticks) are swallowed, told
+            // apart by when the use packet arrived (UseArrival; unknown for fake players)
             var server = world.getServer();
-            if (!gate.accept(uuid, server.getTicks(), System.nanoTime() / 1_000_000L,
+            if (!gate.accept(uuid, server.getTicks(), UseArrival.nowMs(), UseArrival.take(),
                     1000.0 / Math.max(0.1, server.getTickManager().getTickRate()))) {
                 return ActionResult.FAIL;
             }

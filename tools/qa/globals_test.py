@@ -394,6 +394,8 @@ def main():
             R.check("ownership on: another player's shot lands where the OWNER looks", f is not None and abs(f[0] - (X + 30)) <= 1
                     and abs(f[2]) <= 1, f"fired={f} owner aims {X + 30},0 user aims {X - 30},12")
             R.check("ownership redirect is logged", s.wait_for("orbitalOwnership: Bravo used Alpha's weapon", 3, m) is not None)
+            # the action bar can reach the bot after the console line (Paper: one run saw [] here)
+            b.wait(lambda e: e.get("name") == "Bravo" and e.get("ev") == "actionbar" and "alpha" in (e.get("text") or "").lower(), 3, bm)
             ab = b.got(bm, "Bravo", "actionbar", "Alpha")
             R.check("user is told where it fired", bool(ab), str([e["text"] for e in ab][:2]))
             b.send(op="use", name="Bravo")  # reel: rod breaks
