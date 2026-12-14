@@ -128,6 +128,14 @@ forceloads it, runs `server_test.run`, polls `expect`, and fails on any ERROR/ex
 Weapons that need a player (railgun, stasis, mafia, totems) only get a server test once a command can fire them
 without one (see ci/NEEDS.md); until then their video job is the end-to-end test.
 
+## Real-player tests (.github/workflows/player-tests.yml)
+
+One job per platform runs mineflayer bots (`tools/qa/bots.js`, Node 22) against a fresh Fabric / Paper server built
+by `ci/lib/mcserver.py` (`QA_CI=1`): `tools/qa/globals_test.py` (every /oconfig system end to end), the size-31
+MSPT measurement (`--mspt`, report only), `tools/qa/command_tree.py` (whole /orbital + /oconfig tree; report only,
+summarised in `ci/QA-REPORT.md`), `tools/qa/rods_test.py`, `tools/qa/weapons_test.py`. Results and server logs:
+artifact `player-tests-<platform>` (`globals-*.json`, `mspt-*.json`, `tree-*.json`, ...).
+
 ## Stand-in profile
 
 `ci/standin/variants.json` (`"jars": "standin"`) records the released Tovek Orbital Strike 1.0.3 and Orbital
