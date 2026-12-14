@@ -105,7 +105,9 @@ Driver steps (`fire_steps`, also what ci/video.py generates): `{"op": "cmd", "va
 `{"op": "wait", "ticks": N}`, `{"op": "wait_ms", "ms": N}`, `{"op": "look_at", "pos": [x, y, z], "ticks": N}`,
 `{"op": "rotate", "yaw": a, "pitch": b}`, `{"op": "slot", "value": n}`, `{"op": "use"}`,
 `{"op": "hold_use", "ticks": N}`, `{"op": "fly", "value": true}`, `{"op": "perspective", "value": "back"}`,
-`{"op": "camera", "value": "uw_cam2"}` (a named `item_display` summoned in `setup`), `{"op": "fov", "value": 50}`.
+`{"op": "camera", "value": "uw_cam2"}` (a named `item_display` summoned in `setup`), `{"op": "fov", "value": 50}`,
+`{"op": "click_name", "value": "Give", "type": "QUICK_MOVE"}` (click the slot of the open screen whose item has that
+name: chest menus; `type` default PICKUP, `button` 0/1).
 Cuts: `{"op": "sync", "value": "pause"}` stops the recording, `{"op": "sync", "value": "resume"}` starts a new
 segment (joined at the end); `{"op": "sync", "value": "wait-log:<text>", "timeout_ms": N}` waits until the server log
 shows `<text>` (e.g. `wait-log:stab columns done` while a shaped stab digs for minutes, recording paused).
@@ -140,7 +142,8 @@ without one (see ci/NEEDS.md); until then their video job is the end-to-end test
 One job per platform runs mineflayer bots (`tools/qa/bots.js`, Node 22) against a fresh Fabric / Paper server built
 by `ci/lib/mcserver.py` (`QA_CI=1`): `tools/qa/globals_test.py` (every /oconfig system end to end), the size-31
 MSPT measurement (`--mspt`, report only), `tools/qa/command_tree.py` (whole /orbital + /oconfig tree; report only,
-summarised in `ci/QA-REPORT.md`), `tools/qa/rods_test.py`, `tools/qa/weapons_test.py`. Results and server logs:
+summarised in `ci/QA-REPORT.md`), `tools/qa/rods_test.py`, `tools/qa/weapons_test.py`, `tools/qa/gui_test.py` (chest menus: bots read the open window with
+the `window` op and click slots by item name). Results and server logs:
 artifact `player-tests-<platform>` (`globals-*.json`, `mspt-*.json`, `tree-*.json`, ...).
 
 ## Stand-in profile

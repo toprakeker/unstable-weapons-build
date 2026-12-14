@@ -10,6 +10,7 @@ usage: gui_test.py fabric|paper <jar or dist dir> <port> [--only a,b] [--out res
              left click (11) and shift-right (1), Reset to default (10 / true again); the page shows the new value
   server     Server options: Performance mode on (config file: true), off again; Immortal players picker
   rods       a rod armed with /orbital rods arm shows in My rods; left click fires it (log), Disarm all
+  magazine   two queued strikes show in Magazine; Fire all fires both (log); Clear empties it
   safety     shift-click, number key and right click on menu buttons / filler and clicks into the own inventory move
              nothing (no menu item ends up in the bot's inventory or cursor)
   guest      a non-op, non-trusted bot sees only My rods and Help; /orbital help stays text
@@ -365,8 +366,32 @@ def t_multi(c):
     c.b.send(op="close", name=OP)
 
 
-TESTS = (("give", t_give), ("settings", t_settings), ("server", t_server), ("rods", t_rods), ("safety", t_safety),
-         ("guest", t_guest), ("multi", t_multi))
+def t_magazine(c):
+    s, r = c.s, c.r
+    s.send("orbital settings systems osc nuke size 1")
+    time.sleep(0.4)
+    c.chat(OP, "/orbital strike magazine clear", 0.6)
+    c.chat(OP, f"/orbital strike magazine add 70 {GROUND} 70 nuke", 0.6)
+    c.chat(OP, f"/orbital strike magazine add 74 {GROUND} 70 nuke", 0.6)
+    c.open_main(OP)
+    w = c.click(OP, "Magazine", title="Magazine")
+    lab = c.labels(w)
+    r.check("magazine: lists the queued strikes", "#1 Nuke" in lab and "#2 Nuke" in lab, str(lab))
+    r.check("magazine: fire all / in sequence / clear buttons", all(x in lab for x in ("Fire all", "Fire in sequence", "Clear")), str(lab))
+    m = s.mark()
+    c.click(OP, "Fire all")
+    r.check("magazine: Fire all fires both strikes", s.wait_for(r"fired nuke at 74 ", 8, m) is not None
+            and s.wait_for(r"fired nuke at 70 ", 8, m) is not None)
+    c.click(OP, "Clear")
+    time.sleep(0.5)
+    r.check("magazine: Clear empties it", "Magazine is empty" in c.labels(c.window(OP)), str(c.labels(c.window(OP))))
+    c.b.send(op="close", name=OP)
+    s.send("orbital settings systems osc reset")
+    time.sleep(3)
+
+
+TESTS = (("give", t_give), ("settings", t_settings), ("server", t_server), ("rods", t_rods), ("magazine", t_magazine),
+         ("safety", t_safety), ("guest", t_guest), ("multi", t_multi))
 
 
 def main() -> int:
