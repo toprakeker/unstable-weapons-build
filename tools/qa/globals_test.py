@@ -78,7 +78,8 @@ def main():
     try:
         s.start()
         for c in ("gamerule send_command_feedback true", "time set day", "weather clear",
-                  "gamerule do_daylight_cycle false", "gamerule advance_time false", "gamerule show_death_messages true"):
+                  "gamerule advance_time false", "gamerule show_death_messages true",
+                  "gamerule spawn_mobs false", "gamerule spawn_patrols false", "kill @e[type=!minecraft:player]"):
             s.send(c)
         b = q.Bots(a.port, node_path)
         for who in ("Alpha", "Bravo", "Charlie"):
