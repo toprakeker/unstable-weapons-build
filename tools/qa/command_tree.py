@@ -171,7 +171,11 @@ def main():
         s.send(f"tp {OP} {X} {q.STAND} 0")
         s.send(f"tp {USER} {X + 3} {q.STAND} 0")
         s.send(f"item replace entity {OP} weapon.mainhand with minecraft:fishing_rod")
-        s.send(f"oconfig immortality add {USER}")  # so `immortality remove` has something to complete
+        # lists the tree completes from must not be empty, else "nothing offered" is no finding
+        for cmd0 in (f"oconfig immortality add {USER}", f"orbital permissions trust {USER}",
+                     f"execute as {OP} run orbital settings preset save qa",
+                     f"execute as {OP} at {OP} run orbital rods arm {X} {q.GROUND} 0 nuke qarod"):
+            s.send(cmd0)
         time.sleep(1)
         m = b.mark()
         b.send(op="tree", name=OP)
@@ -212,7 +216,8 @@ def main():
                     missing = [x for x in lits if x not in got]
                     if missing and not args:
                         record("tab", prefix.strip("/ "), False, f"literals not offered: {missing}", [", ".join(got[:20])])
-                    elif any(custom_suggestions(x) for x in args) and not got and not lits:
+                    elif any(custom_suggestions(x) for x in args) and not got and not lits \
+                            and not prefix.startswith("/orbital settings displayName"):  # free text (any name)
                         record("tab", prefix.strip("/ "), False, "custom-suggestion argument offers nothing", [])
                     else:
                         record("tab", prefix.strip("/ "), True, "", [", ".join(got[:12])])
@@ -254,7 +259,7 @@ def main():
 
         risky = re.compile(r"^(oconfig (death kick|deathban)|orbital (reload))")
         # free-text settings: any text is a valid value by design (messages, sound ids from resource packs)
-        free_text = re.compile(r"^oconfig (deathban message|death sound id)\b")
+        free_text = re.compile(r"^(oconfig (deathban message|death sound id)|orbital settings displayName)\b")
         for tokens, nodes in paths:
             command = " ".join(tokens)
             out = run(command)
