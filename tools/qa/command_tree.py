@@ -259,7 +259,8 @@ def main():
 
         risky = re.compile(r"^(oconfig (death kick|deathban)|orbital (reload))")
         # free-text settings: any text is a valid value by design (messages, sound ids from resource packs)
-        free_text = re.compile(r"^(oconfig (deathban message|death sound id)|orbital settings displayName)\b")
+        # (`rods arm ... <id>` takes any new id; a junk id armed there is then legitimately fired by `rods fire`)
+        free_text = re.compile(r"^(oconfig (deathban message|death sound id)|orbital settings displayName|orbital rods arm)\b")
         for tokens, nodes in paths:
             command = " ".join(tokens)
             out = run(command)
