@@ -282,12 +282,16 @@ def t_vanilla(c):
     c.use(P, 0.3)
     f = c.fired(m)
     r.check("vanilla: fires at the crosshair block", f is not None and near(f, (20, GROUND, 6)), str(f))
+    time.sleep(1.0)
     c.slot(P, 1)
     c.look(P, -20.5, GROUND + 0.99, 6.5)
+    rot = c.entity_data(P, "Rotation")
+    pos = c.entity_data(P, "Pos")
     m = c.s.mark()
     c.use(P, 2.5)
     f = c.fired(m)
-    r.check("vanilla: second rod fires at its crosshair", f is not None and near(f, (-21, GROUND, 6)), str(f))
+    r.check("vanilla: second rod fires at its crosshair", f is not None and near(f, (-21, GROUND, 6)),
+            f"{f} server rotation before use {rot} pos {pos}")
     r.check("vanilla: no unstable bobbers / armed rods", c.bobbers() == 0 and c.rods_count() == 0)
     c.s.send("oconfig rod unstable")
     time.sleep(0.5)
@@ -316,8 +320,10 @@ def t_commands(c):
     r.check("commands: give uses the personal display name and a durability=3 override",
             bool(c.msgs(m, P, "Gave 1 Doom Stick")) and bool(c.msgs(m, P, "3 use(s) each")),
             str([e.get("text") for e in c.b.events[m:]][-2:]))
+    s.send(f"tp {P} 40.5 {STAND} 40.5")  # fresh ground: a bobber sinking into an old hole never "lands" in time
+    time.sleep(1)
     m = c.b.mark()
-    cast(c, 0, 6, 6)
+    cast(c, 0, 46, 46)
     reel(c, 0)
     time.sleep(0.6)
     ab = [e.get("text") for e in c.b.events[m:] if e.get("ev") == "actionbar"]
@@ -329,7 +335,7 @@ def t_commands(c):
         print("  SKIP feedback action bar check: this bots.js does not report action bar packets", flush=True)
     c.chat(P, "/orbital settings feedback off")
     m = c.b.mark()
-    cast(c, 0, -6, 6)
+    cast(c, 0, 34, 46)
     reel(c, 0)
     time.sleep(0.6)
     ab = [e.get("text") for e in c.b.events[m:] if e.get("ev") == "actionbar" and ("armed" in e.get("text", "") or "fired" in e.get("text", ""))]
@@ -463,10 +469,12 @@ def main():
     c = Ctx(s, b, r, a.platform)
 
     old_errors = []
+    old_lines = []
 
     def restart():
         c.s.stop()
         old_errors.extend(c.s.errors())
+        old_lines.extend(c.s.lines)
         time.sleep(2)
         c.s = q.Server(d, cmd, a.platform)
         c.s.start()
@@ -507,6 +515,7 @@ def main():
         print(json.dumps(res, indent=1))
         if a.out:
             Path(a.out).write_text(json.dumps(res, indent=1))
+            Path(a.out).with_suffix(".server.log").write_text("\n".join(old_lines + c.s.lines))
         if lock:
             lock.close()
         sys.exit(1 if res["failed"] else 0)
