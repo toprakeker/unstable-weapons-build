@@ -398,6 +398,19 @@ def main():
             R.check("user is told where it fired", bool(ab), str([e["text"] for e in ab][:2]))
             b.send(op="use", name="Bravo")  # reel: rod breaks
             time.sleep(6)
+            # railgun (ITEM weapon, shoots along the shooter's look): used by Bravo, shot by its owner Alpha
+            s.send("clear Alpha minecraft:crossbow")
+            s.run("orbital give Alpha railgun 1")
+            s.send("item replace entity Bravo hotbar.1 from entity Alpha hotbar.0")
+            b.send(op="slot", name="Bravo", n=1)
+            time.sleep(0.8)
+            m = s.mark()
+            b.send(op="use", name="Bravo")
+            r = s.wait_for(r"fired railgun at .* by (\S+) \((\w+)\)", 10, m)
+            R.check("ownership on: a railgun used by another player is shot by its owner",
+                    r is not None and r.group(1) == "Alpha", r.group(0) if r else "no railgun fired")
+            s.send("clear Bravo minecraft:crossbow")
+            b.send(op="slot", name="Bravo", n=0)
             # owner fires his own rod: normal
             s.send("clear Alpha minecraft:fishing_rod")
             s.run("orbital give Alpha nuke 1 nuke.size=1")

@@ -90,7 +90,7 @@ def t_mafia(c):
     b.send(op="use", name="Mafioso")
     p = c.below_world("MVictim", 5)
     r.check("mafia: hooked player sent below the world bottom", p is not None, f"pos {p}")
-    r.check("mafia: x/z kept", p is not None and abs(p[0] - 0.5) < 2 and abs(p[2] - 4.5) < 2, f"pos {p}")
+    r.check("mafia: x/z kept (wind charges may push a few blocks)", p is not None and abs(p[0] - 0.5) < 5 and abs(p[2] - 4.5) < 5, f"pos {p}")
     r.check("mafia: victim dies in the void", c.died("MVictim", m, 20))
     r.check("mafia: shooter unharmed", c.pos("Mafioso") is not None and c.pos("Mafioso")[1] > GROUND)
 
