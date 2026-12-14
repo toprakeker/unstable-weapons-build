@@ -521,8 +521,10 @@ def main():
             for mode, X in (("off", 6000), ("on", 8000)):
                 s.run(f"oconfig performanceMode {'enabled' if mode == 'on' else 'disabled'}")
                 s.run("orbital settings systems osc nuke size 31")
-                forceload(s, X, 0, 260)
-                time.sleep(15)
+                for qx in (-240, 0):  # /forceload takes at most 256 chunks per call
+                    for qz in (-240, 0):
+                        s.send(f"forceload add {X + qx} {qz} {X + qx + 239} {qz + 239}")
+                time.sleep(25)
                 samples = []
                 s.send(f"orbital strike {X} {GROUND} 0 nuke")
                 t0 = time.time()
@@ -538,7 +540,7 @@ def main():
                              "worst_tick": max(x[1] for x in samples) if samples else None, "items": items}
                 print(f"   MSPT performanceMode {mode}: {res[mode]}")
                 s.send(f"kill @e[type=minecraft:item,x={X},y={GROUND},z=0,distance=..320]")
-                s.send(f"forceload remove {X - 260} -260 {X + 260} 260")
+                s.send("forceload remove all")
                 time.sleep(5)
             R.check("MSPT measured for a size-31 nuke with and without performance mode",
                     bool(res.get("off", {}).get("samples")) and bool(res.get("on", {}).get("samples")), json.dumps(
@@ -567,16 +569,17 @@ def mspt(s):
     (Fabric: /tick query average + P99 of the last 100 ticks; Paper: /mspt 5 s avg + 5 s max)."""
     if s.platform == "paper":
         for l in s.run("mspt", 0.8):
-            m = re.search(r"([\d.]+)/([\d.]+)/([\d.]+)", l)
+            m = re.search(r"(\d+(?:[.,]\d+)?)/(\d+(?:[.,]\d+)?)/(\d+(?:[.,]\d+)?)", l)  # locale may use a comma
             if m:
-                return float(m.group(1)), float(m.group(3))
+                return float(m.group(1).replace(",", ".")), float(m.group(3).replace(",", "."))
         return None
     text = " ".join(s.run("tick query", 0.8))
-    avg = re.search(r"Average time per tick: ([\d.]+)\s*ms", text)
-    p99 = re.search(r"P99: ([\d.]+)\s*ms", text)
+    avg = re.search(r"Average time per tick: (\d+(?:[.,]\d+)?)\s*ms", text)
+    p99 = re.search(r"P99: (\d+(?:[.,]\d+)?)\s*ms", text)
     if not avg:
         return None
-    return float(avg.group(1)), float(p99.group(1)) if p99 else float(avg.group(1))
+    f = lambda m: float(m.group(1).replace(",", "."))  # noqa: E731
+    return f(avg), f(p99) if p99 else f(avg)
 
 
 if __name__ == "__main__":
