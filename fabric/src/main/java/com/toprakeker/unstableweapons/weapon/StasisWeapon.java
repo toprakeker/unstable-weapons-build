@@ -10,7 +10,8 @@ import net.minecraft.util.math.BlockPos;
 
 /**
  * Stasis (TOS): teleports the shooter to the middle of a block column, keeping the view direction. Destination:
- * the coordinates linked on the item (stasis_x/y/z, each may be missing = crosshair), else the target block.
+ * the coordinates linked on the item (stasis_x/y/z, each may be missing = crosshair), else the target block. An unlinked
+ * height on a solid target (the crosshair / strike block) means "stand on it": the first free block above.
  */
 public final class StasisWeapon implements Weapon {
 
@@ -28,6 +29,12 @@ public final class StasisWeapon implements Weapon {
     public FireResult fire(FireRequest req) {
         if (req.shooter() == null) return FireResult.fail("stasis needs an entity to teleport (use /execute as)");
         BlockPos dest = destination(req.itemData(), req.block());
+        if (req.itemData().getInt(ArsenalIds.ITEM_STASIS_Y).isEmpty()) {
+            var world = req.world();
+            for (int i = 0; i < 384 && !world.getBlockState(dest).getCollisionShape(world, dest).isEmpty(); i++) {
+                dest = dest.up();
+            }
+        }
         var e = req.shooter();
         e.teleport(req.world(), dest.getX() + 0.5, dest.getY(), dest.getZ() + 0.5, Set.of(), e.getYaw(), e.getPitch(), false);
         return FireResult.ok(0, "teleported " + e.getName().getString() + " to " + dest.toShortString());

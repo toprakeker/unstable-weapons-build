@@ -84,14 +84,15 @@ def merged(data: dict, v: dict) -> dict:
     return out
 
 
-_PH = re.compile(r"\{(x|y|z)([+-]\d+)?\}")
+_PH = re.compile(r"\{(x|y|z)([+-]\d+(?:\.\d+)?)?\}")
 
 
 def fill(text: str, target: tuple[int, int, int], player: str = PLAYER) -> str:
-    """Replace {x} {y} {z}, {x+5} {y-3} ... and {player}; other braces (NBT, JSON) stay as they are."""
+    """Replace {x} {y} {z}, {x+5} {y-3}, {x+9.5} ... and {player}; other braces (NBT, JSON) stay as they are."""
     def rep(m: re.Match) -> str:
         base = target["xyz".index(m.group(1))]
-        return str(base + int(m.group(2) or 0))
+        off = m.group(2) or "0"
+        return str(base + float(off)) if "." in off else str(base + int(off))
     return _PH.sub(rep, text).replace("{player}", player)
 
 

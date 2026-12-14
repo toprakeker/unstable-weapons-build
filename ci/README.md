@@ -82,7 +82,7 @@ commit as the feature. Run `python3 ci/plan.py --list` to validate. Fields (defa
 | `camera` | `mode: oblique` (default; `distance`, `height`, `azimuth` degrees, `look_dy` = frame centre above target; `fov`), `mode: fixed` (`pos`, `look` offsets from the target) or `mode: player` (the view is the player's: stand at target+`offset`, look at target+`look_at_offset`) |
 | `player` | for `oblique`/`fixed`: where the shooter stands (`offset` from the target, or `distance` + `azimuth_shift` from the camera line) and what it aims at (`aim`, a block offset; the ray hits that block's top face) |
 | `perspective` | `player` mode only: `first`, `back` (third person, shows the player), `front` |
-| `pre_ticks`, `effect_ticks` | game ticks recorded before firing / after firing (clip = sum / 20 s, 10-60 s) |
+| `pre_ticks`, `effect_ticks` | game ticks recorded before firing / after firing (clip = sum + `fire_steps` waits / 20 s, 6-60 s; a `fire_steps` `tick rate` change makes slow motion) |
 | `slowdown` | the scene runs at `/tick rate 20/slowdown` and the video is sped back up, so software rendering keeps up; 4 is normal, 8 for thousands of entities |
 | `caption` | optional second caption line |
 | `server_test` | `platforms` (default fabric+paper), `setup`, `run` (fire commands), `expect` list of `execute if ...` tests polled until `min` (default 1) within `within_s`, `teardown` (commands after the checks: put back global settings the test changed) |
