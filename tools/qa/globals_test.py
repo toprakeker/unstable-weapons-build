@@ -399,7 +399,7 @@ def main():
             b.send(op="use", name="Bravo")  # reel: rod breaks
             time.sleep(6)
             # railgun (ITEM weapon, shoots along the shooter's look): used by Bravo, shot by its owner Alpha
-            s.send("clear Alpha minecraft:crossbow")
+            s.send("clear Alpha")  # the railgun must land in hotbar.0
             s.run("orbital give Alpha railgun 1")
             s.send("item replace entity Bravo hotbar.1 from entity Alpha hotbar.0")
             b.send(op="slot", name="Bravo", n=1)
