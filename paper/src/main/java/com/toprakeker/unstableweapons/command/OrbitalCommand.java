@@ -91,6 +91,7 @@ public final class OrbitalCommand {
                         .executes(c -> help(c.getSource(), StringArgumentType.getString(c, "topic")))));
         root.then(strike());
         RodCommands.register(root); // give, link, rods, personal settings + presets, permissions trust (rods agent)
+        com.toprakeker.unstableweapons.menu.MenuCommands.register(root); // menu, give <targets> menu (chest GUI)
         root.then(settings());
         WeaponCommands.register(root); // magazine, debug fire, wolf summon/kill, thorns, nullTotem
         root.then(Commands.literal("wither").requires(OrbitalCommand::admin).then(Commands.literal("stop").executes(c -> {
@@ -167,13 +168,13 @@ public final class OrbitalCommand {
 
     // ---------------------------------------------------------------- help
 
-    /** Bare {@code /orbital}: prints help page 1 (the one hook a main menu replaces). */
+    /** Bare {@code /orbital}: the chest menu for players (menu.Menus), help page 1 for the console. */
     static int bare(CommandSourceStack src) {
-        return help(src, "1");
+        return com.toprakeker.unstableweapons.menu.MenuCommands.open(src);
     }
 
     /** {@code /orbital help [<page>|<weapon>]}. */
-    static int help(CommandSourceStack src, String topic) {
+    public static int help(CommandSourceStack src, String topic) {
         var sender = src.getSender();
         Player p = player(src);
         HelpText.Viewer v = new HelpText.Viewer(p == null ? null : p.getName(), admin(src), user(src));

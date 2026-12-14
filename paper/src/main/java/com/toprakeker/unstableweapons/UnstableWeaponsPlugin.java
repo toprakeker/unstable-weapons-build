@@ -94,6 +94,7 @@ public final class UnstableWeaponsPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(new DeathHandler(), this);
         com.toprakeker.unstableweapons.weapon.extra.WeaponHooks.init(this); // hook memory, totems, barrel stasis, ticks
         Bukkit.getPluginManager().registerEvents(new com.toprakeker.unstableweapons.global.GlobalsListener(), this);
+        com.toprakeker.unstableweapons.menu.Menus.init(this); // chest GUI: menu sessions, Weapon Menu star
         com.toprakeker.unstableweapons.global.Globals.apply();
         Bukkit.getScheduler().runTaskTimer(this, () -> {
             TotemLockout.tick();
@@ -115,6 +116,7 @@ public final class UnstableWeaponsPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         if (rodModes != null) rodModes.all().forEach(RodMode::onDisable);
+        com.toprakeker.unstableweapons.menu.Menus.closeAll();
         com.toprakeker.unstableweapons.weapon.extra.WeaponHooks.shutdown();
         Bukkit.getScheduler().cancelTasks(this);
         if (weapons.get("wither") instanceof WitherCannonWeapon w) w.stopAll();
