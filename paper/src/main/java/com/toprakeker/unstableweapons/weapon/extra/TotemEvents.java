@@ -30,8 +30,10 @@ public final class TotemEvents implements Listener {
             if (WeaponKeys.NULL_TOTEM.equals(id) || WeaponKeys.STASIS_TOTEM.equals(id)) {
                 var weapons = UnstableWeaponsPlugin.get().weapons();
                 Weapon w = weapons.get(id);
-                weapons.fire(w, FireRequest.at(holder.getLocation().getBlock(), holder, weapons.settingsFor(w, data), data,
-                        FireRequest.Source.OTHER));
+                // one tick later: Paper ignores teleports of the entity while its resurrect event is being handled
+                org.bukkit.Bukkit.getScheduler().runTask(UnstableWeaponsPlugin.get(), () ->
+                        weapons.fire(w, FireRequest.at(holder.getLocation().getBlock(), holder, weapons.settingsFor(w, data), data,
+                                FireRequest.Source.OTHER)));
             }
             String link = data.getString(WeaponKeys.TOTEM_LINK);
             if (link != null && !link.isEmpty()) BarrelStasis.onPop(link, holder);

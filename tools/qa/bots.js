@@ -63,6 +63,19 @@ rl.on('line', async (line) => {
         out({ ev: 'tab', name: c.name, text: c.text, matches: m.map((x) => (typeof x === 'string' ? x : x.match)) });
         break;
       }
+      case 'activate_block': { // right click a block (open a barrel / chest)
+        const blk = b.blockAt(new Vec3(c.pos[0], c.pos[1], c.pos[2]));
+        await b.activateBlock(blk);
+        out({ ev: 'activated', name: c.name, block: blk ? blk.name : null });
+        break;
+      }
+      case 'click': { // click a slot of the open window: mode 0 = click, 1 = shift click
+        const win = b.currentWindow || b.inventory;
+        await b.clickWindow(c.slot, c.button || 0, c.mode || 0);
+        out({ ev: 'clicked', name: c.name, slot: c.slot, window: win.type || null });
+        break;
+      }
+      case 'close': if (b.currentWindow) b.closeWindow(b.currentWindow); out({ ev: 'closed', name: c.name }); break;
       case 'exit': Object.values(bots).forEach((x) => x.quit()); setTimeout(() => process.exit(0), 500); break;
       default: out({ ev: 'error', error: 'unknown op ' + c.op });
     }

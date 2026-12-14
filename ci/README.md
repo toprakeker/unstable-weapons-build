@@ -76,7 +76,7 @@ commit as the feature. Run `python3 ci/plan.py --list` to validate. Fields (defa
 | `enabled` | `false` = skipped everywhere |
 | `video` | `false` = server test only |
 | `setup` | console commands before the client joins (blocks, mobs, settings) |
-| `player_setup` | commands the player runs first (default: clear, creative, night vision) |
+| `player_setup` | commands the player runs first (default: clear, creative, night vision, `oconfig rod vanilla` so rod videos fire at the crosshair; the Unstable rod videos set `oconfig rod unstable` themselves) |
 | `give` | commands that put the weapon in hotbar slot 0 (`orbital give {player} ...`) |
 | `fire` | `rod_cast` (one right click), `rod_cast_reel` (cast, wait `reel_after_ticks`, reel), `use` (one click, crossbow), `hold_use` (hold `hold_ticks`, then click), `command` (`fire_commands` list), `steps` (`fire_steps`: raw driver steps, see below) |
 | `camera` | `mode: oblique` (default; `distance`, `height`, `azimuth` degrees, `look_dy` = frame centre above target; `fov`), `mode: fixed` (`pos`, `look` offsets from the target) or `mode: player` (the view is the player's: stand at target+`offset`, look at target+`look_at_offset`) |
@@ -87,6 +87,7 @@ commit as the feature. Run `python3 ci/plan.py --list` to validate. Fields (defa
 | `caption` | optional second caption line |
 | `server_test` | `platforms` (default fabric+paper), `setup`, `run` (fire commands), `expect` list of `execute if ...` tests polled until `min` (default 1) within `within_s`, `teardown` (commands after the checks: put back global settings the test changed) |
 | `server_mods` | extra Fabric server mods for this variant's server (video) / the Fabric server-test server: `[{"file", "url", "sha256"}]`, e.g. Carpet for fake players (`player X spawn`, `player X use once`) |
+| `platform` | video only: `fabric` (default) or `paper` - the same Fabric client then joins a Paper server with the plugin |
 
 Camera choice: `oblique`/`fixed` render from an invisible `item_display` named `uw_cam` (cinematic, steady), but
 vanilla never draws the local player unless the camera is on it, so the shooter is invisible there. Use

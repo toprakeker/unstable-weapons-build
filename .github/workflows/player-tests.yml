@@ -74,6 +74,14 @@ jobs:
           export QA_NODE_PATH="$HOME/.cache/uw-qa-bot/node_modules"
           python3 -u tools/qa/rods_test.py "${{ matrix.platform }}" dist 25565 --out "ci-out/players/rods-${{ matrix.platform }}.json"
 
+      - name: Weapons with real players
+        if: always() && hashFiles('tools/qa/weapons_test.py') != ''
+        env:
+          QA_CI: "1"
+        run: |
+          export QA_NODE_PATH="$HOME/.cache/uw-qa-bot/node_modules"
+          python3 -u tools/qa/weapons_test.py "${{ matrix.platform }}" dist 25565 --out "ci-out/players/weapons-${{ matrix.platform }}.json"
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
