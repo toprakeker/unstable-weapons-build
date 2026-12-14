@@ -402,6 +402,7 @@ def main():
             s.send("clear Alpha")  # the railgun must land in hotbar.0
             s.run("orbital give Alpha railgun 1")
             s.send("item replace entity Bravo hotbar.1 from entity Alpha hotbar.0")
+            s.send("clear Alpha minecraft:crossbow")
             b.send(op="slot", name="Bravo", n=1)
             time.sleep(0.8)
             m = s.mark()
