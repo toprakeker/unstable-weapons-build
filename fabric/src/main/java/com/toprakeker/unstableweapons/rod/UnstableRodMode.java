@@ -47,7 +47,7 @@ import net.minecraft.util.math.Vec3d;
  *   <li>The armed target is data: it survives death, logout and restarts. The bobber entity itself is only the
  *   visible marker (vanilla bobbers are never saved and vanish when the owner lets go of every rod, dies, leaves
  *   or walks 32+ blocks away; UnstableBobberMixin lifts vanilla's "a fishing rod in hand" rule for them); it is
- *   re-spawned at the saved spot whenever the owner is back near it. Every bobber of an armed rod glows.</li>
+ *   re-spawned at the saved spot whenever the owner is back near it. /oconfig rod glow makes them glow.</li>
  * </ul>
  */
 public final class UnstableRodMode implements RodMode {
@@ -160,7 +160,13 @@ public final class UnstableRodMode implements RodMode {
 
     private static void mark(FishingBobberEntity b) {
         b.addCommandTag(BOBBER_TAG);
-        b.setGlowing(true);
+        b.setGlowing(glow());
+    }
+
+    /** /oconfig rod glow: armed bobbers glow (off by default, glowing shows through walls to everyone). */
+    private static boolean glow() {
+        var g = UnstableWeapons.get().config().global();
+        return g.schema().get("rod.glow") != null && g.getBool("rod.glow");
     }
 
     // ------------------------------------------------------------------ firing

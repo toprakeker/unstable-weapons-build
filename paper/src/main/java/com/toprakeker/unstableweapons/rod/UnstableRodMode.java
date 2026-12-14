@@ -38,7 +38,7 @@ import org.bukkit.util.Vector;
  * Unstable rod mode (Paper twin of the Fabric class, same rules): every weapon rod owns its own bobber, many rods
  * can be armed at once, using an armed rod fires its weapon at ITS bobber, uses are spent, the rod breaks after the
  * last one. Targets are data (state.yml section "rods" + the rod's PDC); the glowing bobber is only the marker and
- * is re-spawned near its owner while they hold a fishing rod.
+ * is re-spawned near its owner while they hold a fishing rod (glowing with /oconfig rod glow).
  * <p>Paper keeps one "current" hook per player: when another rod's bobber is that hook, the vanilla click would reel
  * it. The event is cancelled (the hook stays) and the new rod casts its own hook with launchProjectile.
  */
@@ -168,7 +168,13 @@ public final class UnstableRodMode implements RodMode {
 
     private static void mark(FishHook h) {
         h.addScoreboardTag(BOBBER_TAG);
-        h.setGlowing(true);
+        h.setGlowing(glow());
+    }
+
+    /** /oconfig rod glow: armed bobbers glow (off by default, glowing shows through walls to everyone). */
+    private static boolean glow() {
+        var g = plugin().config().global();
+        return g.schema().get("rod.glow") != null && g.getBool("rod.glow");
     }
 
     // ------------------------------------------------------------------ firing

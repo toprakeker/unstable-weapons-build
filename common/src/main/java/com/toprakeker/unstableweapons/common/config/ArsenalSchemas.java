@@ -29,6 +29,8 @@ public final class ArsenalSchemas {
                     "rod behaviour: vanilla (one bobber per player) or a registered rod mode"))
             .add(SettingKey.decimal("rod.delay", 0.75, 0, 60,
                     "seconds between casting a cast-trigger rod (nuke, stab, wolf, stasis) and the strike"))
+            .add(SettingKey.bool("rod.glow", false,
+                    "bobbers of armed Unstable rods glow (seen through walls by every player)"))
             .add(SettingKey.bool("performanceMode", false,
                     "lag reducer: explosions of orbital TNT / skulls drop no block items"))
             .add(SettingKey.bool("orbitalOwnership", false,
