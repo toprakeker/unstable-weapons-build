@@ -10,9 +10,9 @@ package com.toprakeker.unstableweapons.common.pattern;
  */
 public record StabParams(int perBlock, int depth, int columnInterval, int columnsPerTick) {
 
-    /** Default column rate: 6 columns every tick, so a 261-column spiral has started every column after 44 ticks. */
+    /** Default column rate: 5 columns every tick, so a 261-column spiral has started every column after 53 ticks. */
     public static final int DEFAULT_COLUMN_INTERVAL = 1;
-    public static final int DEFAULT_COLUMNS_PER_TICK = 6;
+    public static final int DEFAULT_COLUMNS_PER_TICK = 5;
 
     public StabParams {
         columnInterval = Math.max(0, columnInterval);

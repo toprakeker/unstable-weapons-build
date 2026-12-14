@@ -34,13 +34,13 @@ class StabTypesTest {
     void defaultRateStartsEveryShapeInAQuickBurst() {
         StabParams p = new StabParams(4, 0);
         assertEquals(1, p.columnInterval());
-        assertEquals(6, p.columnsPerTick());
+        assertEquals(5, p.columnsPerTick());
         for (String id : Patterns.STABS.ids()) {
             List<StabColumn> c = Patterns.STABS.get(id).columns(p);
-            for (int i = 0; i < c.size(); i++) assertEquals(i / 6, c.get(i).delayTicks(), id + " column " + i);
+            for (int i = 0; i < c.size(); i++) assertEquals(i / 5, c.get(i).delayTicks(), id + " column " + i);
             assertTrue(c.get(c.size() - 1).delayTicks() <= 60, id + ": every column started within 3 s");
         }
-        assertEquals(43, Patterns.STABS.get("spiral").columns(p).get(260).delayTicks(), "261 columns: 2.2 s");
+        assertEquals(52, Patterns.STABS.get("spiral").columns(p).get(260).delayTicks(), "261 columns: 2.6 s");
         List<StabColumn> all = Patterns.STABS.get("circle").columns(new StabParams(4, 0, 0, 1));
         assertTrue(all.stream().allMatch(c -> c.delayTicks() == 0), "interval 0 = all columns at once");
         List<StabColumn> slow = Patterns.STABS.get("square").columns(new StabParams(4, 0, 5, 3));

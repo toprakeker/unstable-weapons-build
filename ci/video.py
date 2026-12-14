@@ -215,7 +215,8 @@ def main() -> int:
     try:
         # server
         sdir = work / "server"
-        srv = mc.Server(sdir, mc.prepare_server(v.get("platform", "fabric"), sdir, Path(a.jars), view_distance=10))  # "platform": "paper" too
+        srv = mc.Server(sdir, mc.prepare_server(v.get("platform", "fabric"), sdir, Path(a.jars),
+                                                view_distance=int(v.get("server_view_distance", 10))))  # "platform": "paper" too
         for m in v.get("server_mods", []):  # e.g. Carpet for a fake player in the scene
             shutil.copy(mc.download(m["url"], mc.CACHE / m["file"], m.get("sha256")), sdir / "mods")
         srv.start()

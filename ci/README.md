@@ -88,7 +88,7 @@ commit as the feature. Run `python3 ci/plan.py --list` to validate. Fields (defa
 | `server_test` | `platforms` (default fabric+paper), `setup`, `run` (fire commands), `expect` list of `execute if ...` tests polled until `min` (default 1) within `within_s`, `teardown` (commands after the checks: put back global settings the test changed) |
 | `server_mods` | extra Fabric server mods for this variant's server (video) / the Fabric server-test server: `[{"file", "url", "sha256"}]`, e.g. Carpet for fake players (`player X spawn`, `player X use once`) |
 | `platform` | video only: `fabric` (default) or `paper` - the same Fabric client then joins a Paper server with the plugin |
-| `client_options` | video only: `options.txt` overrides, e.g. `{"renderDistance": 20}` so a camera sees 120 blocks down a stab shaft (fog ends at renderDistance x 16 blocks, also straight down) |
+| `client_options`, `server_view_distance` | video only: `options.txt` overrides and the server's view distance (default 10). The client renders min(renderDistance, server view distance) chunks and fog ends there (x 16 blocks, also straight down): `{"renderDistance": 20}` + `server_view_distance: 16` let a high camera see the bedrock floor 120+ blocks below a stab |
 
 Camera choice: `oblique`/`fixed` render from an invisible `item_display` named `uw_cam` (cinematic, steady), but
 vanilla never draws the local player unless the camera is on it, so the shooter is invisible there. Use

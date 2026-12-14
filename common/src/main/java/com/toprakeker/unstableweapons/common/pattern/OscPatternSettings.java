@@ -17,7 +17,7 @@ public final class OscPatternSettings {
     public static final String STAB_TARGET_MSPT = "stab.targetMspt";
     public static final String STAB_COLUMN_INTERVAL = "stab.columnInterval";
     public static final String STAB_COLUMNS_PER_TICK = "stab.columnsPerTick";
-    public static final int DEFAULT_MAX_TNT_PER_TICK = 4096;
+    public static final int DEFAULT_MAX_TNT_PER_TICK = 2500;
     public static final int DEFAULT_TARGET_MSPT = 1000;
     public static final double VANILLA_POWER = 4.0;
     /** Command tags carrying a non-default power / damage multiplier on a nuke or stab TNT. */
