@@ -33,9 +33,9 @@ public final class Icon {
         return new Icon(item, name);
     }
 
-    /** Grey glass pane without a name: fills the empty slots. */
+    /** Black glass pane without a name: fills the empty slots (the buttons stand out against it). */
     public static Icon filler() {
-        return new Icon("minecraft:gray_stained_glass_pane", " ").color("gray");
+        return new Icon("minecraft:black_stained_glass_pane", " ").color("gray");
     }
 
     public Icon color(String c) {

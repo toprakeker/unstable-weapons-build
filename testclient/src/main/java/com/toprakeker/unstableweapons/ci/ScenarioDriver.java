@@ -35,8 +35,9 @@ import java.nio.file.StandardOpenOption;
  *   <li>{@code mark value} – write a line to the status file; {@code sync value} – write it and wait for
  *       {@code ack-<value>} from the orchestrator (used for record/stop)</li>
  *   <li>{@code use_block} – right click the block in the crosshair; {@code click_slot slot [button] [type]} – click a
- *       slot of the open screen (type: PICKUP, QUICK_MOVE, SWAP, ...); {@code click_name value [button] [type]} – click
- *       the slot whose item is named {@code value} (chest menus); {@code close_screen}</li>
+ *       slot of the open screen (type: PICKUP, QUICK_MOVE, SWAP, ...); {@code click_name value [button] [type]} – move the
+ *       mouse onto the slot whose item is named {@code value} and click it (chest menus); {@code hover_name value} – only
+ *       move the mouse there (its tooltip shows); {@code close_screen}</li>
  *   <li>{@code quit} – leave and close the game</li>
  * </ul>
  * Every step is logged with the prefix {@code [uw-ci]}.
@@ -300,7 +301,7 @@ public final class ScenarioDriver implements ClientModInitializer {
                         s.has("button") ? s.get("button").getAsInt() : 0, type, player);
                 log("click_slot " + s.get("slot").getAsInt() + " " + type + " in " + handler.getClass().getSimpleName());
             }
-            case "click_name" -> { // click the slot of the open screen whose item is named `value` (chest menus)
+            case "click_name", "hover_name" -> { // hover / click the slot of the open screen whose item is named `value`
                 if (client.interactionManager == null) return;
                 var handler = player.currentScreenHandler;
                 String want = s.get("value").getAsString();
@@ -314,8 +315,13 @@ public final class ScenarioDriver implements ClientModInitializer {
                     }
                 }
                 if (found < 0) {
-                    log("click_name: no '" + want + "' in " + handler.getClass().getSimpleName());
-                    status("error click_name " + want);
+                    log(op + ": no '" + want + "' in " + handler.getClass().getSimpleName());
+                    status("error " + op + " " + want);
+                    return;
+                }
+                hover(client, handler, found);
+                if (op.equals("hover_name")) {
+                    log("hover_name '" + want + "' = slot " + found);
                     return;
                 }
                 var type = net.minecraft.screen.slot.SlotActionType.valueOf(s.has("type") ? s.get("type").getAsString() : "PICKUP");
@@ -328,6 +334,36 @@ public final class ScenarioDriver implements ClientModInitializer {
             }
             default -> log("unknown op " + op);
         }
+    }
+
+    /** Puts the mouse cursor on a slot of the open container screen, so the video shows that item's tooltip. */
+    private static void hover(MinecraftClient client, net.minecraft.screen.ScreenHandler handler, int slotIndex) {
+        if (!(client.currentScreen instanceof net.minecraft.client.gui.screen.ingame.HandledScreen<?> hs)) return;
+        var sl = handler.slots.get(slotIndex);
+        int rows = handler instanceof net.minecraft.screen.GenericContainerScreenHandler g ? g.getRows() : 3;
+        double gx = (hs.width - 176) / 2.0 + sl.x + 8;
+        double gy = (hs.height - (114 + rows * 18)) / 2.0 + sl.y + 8;
+        double scale = client.getWindow().getScaleFactor();
+        double px = gx * scale, py = gy * scale;
+        try {
+            org.lwjgl.glfw.GLFW.glfwSetCursorPos(client.getWindow().getHandle(), px, py);
+        } catch (Throwable ignored) {
+            // no real cursor (headless): the fields below are enough for the tooltip
+        }
+        for (String[] names : new String[][] {{"x", "y"}, {"field_1795", "field_1794"}}) {
+            try {
+                var fx = net.minecraft.client.Mouse.class.getDeclaredField(names[0]);
+                var fy = net.minecraft.client.Mouse.class.getDeclaredField(names[1]);
+                fx.setAccessible(true);
+                fy.setAccessible(true);
+                fx.setDouble(client.mouse, px);
+                fy.setDouble(client.mouse, py);
+                return;
+            } catch (ReflectiveOperationException | RuntimeException ignored) {
+                // try the next mapping
+            }
+        }
+        log("hover: cannot move the mouse");
     }
 
     private static void setRotation(ClientPlayerEntity player, float yaw, float pitch) {
