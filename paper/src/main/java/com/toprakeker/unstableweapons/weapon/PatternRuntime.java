@@ -32,6 +32,10 @@ public final class PatternRuntime implements Listener {
     private static final StabBudget BUDGET = new StabBudget();
     private static int cap = 256, targetMs = 45;
     private static double lastTickMs;
+    // stats of the current stab strike (queue busy -> idle), logged when it is done
+    private static boolean burstActive;
+    private static long burstStartNs, burstTicks;
+    private static double burstMaxMs, burstSumMs;
     private static boolean hooked;
 
     private PatternRuntime() {
@@ -58,7 +62,14 @@ public final class PatternRuntime implements Listener {
     /** The stab queue; {@code maxPerTick} / {@code targetMs} (settings of the newest strike) bound its budget. */
     public static StabQueue stabQueue(int maxPerTick, int targetMspt) {
         ensureStarted();
-        if (!STABS.busy()) BUDGET.reset();
+        if (!STABS.busy()) {
+            BUDGET.reset();
+            STABS.resetStats();
+            burstStartNs = System.nanoTime();
+            burstActive = true;
+            burstTicks = -1; // the first tick end seen is the one the strike fired in
+            burstMaxMs = burstSumMs = 0;
+        }
         cap = maxPerTick;
         targetMs = targetMspt;
         return STABS;
@@ -77,12 +88,28 @@ public final class PatternRuntime implements Listener {
                 }
             }
         }
-        if (STABS.busy()) STABS.tick(Bukkit.getCurrentTick(), BUDGET.update(lastTickMs, targetMs, cap));
+        if (STABS.busy()) {
+            STABS.tick(Bukkit.getCurrentTick(), BUDGET.update(lastTickMs, targetMs, cap), BUDGET.atomicReady());
+        }
     }
 
     @EventHandler
     public void onTickEnd(ServerTickEndEvent e) {
         lastTickMs = e.getTickDuration();
+        if (!burstActive) return;
+        if (++burstTicks <= 0) return;
+        burstSumMs += lastTickMs;
+        burstMaxMs = Math.max(burstMaxMs, lastTickMs);
+        if (!STABS.busy()) {
+            // the last columns went off in this tick (or their TNT is still queued by max-tnt-per-tick)
+            burstActive = false;
+            double wall = (System.nanoTime() - burstStartNs) / 1e9;
+            UnstableWeaponsPlugin.get().getLogger().info(String.format(java.util.Locale.ROOT,
+                    "stab columns done: %d column(s), %d TNT, %d ticks in %.1f s (%.1f TPS), "
+                            + "%.1f ms per tick on average, slowest tick %.0f ms",
+                    STABS.columnsDone(), STABS.tntSpawned(), burstTicks, wall, burstTicks / Math.max(wall, 1e-3),
+                    burstSumMs / Math.max(1, burstTicks), burstMaxMs));
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

@@ -82,12 +82,13 @@ commit as the feature. Run `python3 ci/plan.py --list` to validate. Fields (defa
 | `camera` | `mode: oblique` (default; `distance`, `height`, `azimuth` degrees, `look_dy` = frame centre above target; `fov`), `mode: fixed` (`pos`, `look` offsets from the target) or `mode: player` (the view is the player's: stand at target+`offset`, look at target+`look_at_offset`) |
 | `player` | for `oblique`/`fixed`: where the shooter stands (`offset` from the target, or `distance` + `azimuth_shift` from the camera line) and what it aims at (`aim`, a block offset; the ray hits that block's top face) |
 | `perspective` | `player` mode only: `first`, `back` (third person, shows the player), `front` |
-| `pre_ticks`, `effect_ticks` | game ticks recorded before firing / after firing (clip = sum + `fire_steps` waits / 20 s, 6-60 s; a `fire_steps` `tick rate` change makes slow motion) |
+| `pre_ticks`, `effect_ticks` | game ticks recorded before firing / after firing. Clip length (`mc.clip_seconds`, 6-75 s): every wait counts at the tick rate it runs at, so a `fire_steps` `tick rate 1` makes slow motion and `tick rate 20` a time-lapse; `effect_ticks` run at the last rate set |
 | `slowdown` | the scene runs at `/tick rate 20/slowdown` and the video is sped back up, so software rendering keeps up; 4 is normal, 8 for thousands of entities |
 | `caption` | optional second caption line |
 | `server_test` | `platforms` (default fabric+paper), `setup`, `run` (fire commands), `expect` list of `execute if ...` tests polled until `min` (default 1) within `within_s`, `teardown` (commands after the checks: put back global settings the test changed) |
 | `server_mods` | extra Fabric server mods for this variant's server (video) / the Fabric server-test server: `[{"file", "url", "sha256"}]`, e.g. Carpet for fake players (`player X spawn`, `player X use once`) |
 | `platform` | video only: `fabric` (default) or `paper` - the same Fabric client then joins a Paper server with the plugin |
+| `client_options` | video only: `options.txt` overrides, e.g. `{"renderDistance": 20}` so a camera sees 120 blocks down a stab shaft (fog ends at renderDistance x 16 blocks, also straight down) |
 
 Camera choice: `oblique`/`fixed` render from an invisible `item_display` named `uw_cam` (cinematic, steady), but
 vanilla never draws the local player unless the camera is on it, so the shooter is invisible there. Use
@@ -101,7 +102,11 @@ variant), offsets like `{x+5}` / `{y-3}`, `{player}` = the CI player `CIBot` (op
 Driver steps (`fire_steps`, also what ci/video.py generates): `{"op": "cmd", "value": "..."}`,
 `{"op": "wait", "ticks": N}`, `{"op": "wait_ms", "ms": N}`, `{"op": "look_at", "pos": [x, y, z], "ticks": N}`,
 `{"op": "rotate", "yaw": a, "pitch": b}`, `{"op": "slot", "value": n}`, `{"op": "use"}`,
-`{"op": "hold_use", "ticks": N}`, `{"op": "fly", "value": true}`, `{"op": "perspective", "value": "back"}`.
+`{"op": "hold_use", "ticks": N}`, `{"op": "fly", "value": true}`, `{"op": "perspective", "value": "back"}`,
+`{"op": "camera", "value": "uw_cam2"}` (a named `item_display` summoned in `setup`), `{"op": "fov", "value": 50}`.
+Cuts: `{"op": "sync", "value": "pause"}` stops the recording, `{"op": "sync", "value": "resume"}` starts a new
+segment (joined at the end); `{"op": "sync", "value": "wait-log:<text>", "timeout_ms": N}` waits until the server log
+shows `<text>` (e.g. `wait-log:stab columns done` while a shaped stab digs for minutes, recording paused).
 Placeholders work inside them too.
 
 ## How a video is made (ci/video.py)

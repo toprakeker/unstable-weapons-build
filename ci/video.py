@@ -140,14 +140,17 @@ def build_scenario(v: dict) -> tuple[list[dict], dict]:
         {"op": "cmd", "value": "tick rate 20"},
         {"op": "quit"},
     ]
-    meta = {"slowdown": S, "tick_rate": rate, "speed": 20 / rate, "camera_mode": mode, "camera_pos": cpos,
+    meta = {"slowdown": S, "tick_rate": rate, "speed": 20 / rate, "planned_s": round(mc.clip_seconds(v), 1),
+            "camera_mode": mode, "camera_pos": cpos,
             "frame": frame, "player_pos": ppos, "aim": aim}
     return steps, meta
 
 
-def write_options(run_dir: Path) -> None:
+def write_options(run_dir: Path, extra: dict | None = None) -> None:
+    """options.txt; `extra` = the variant's `client_options` (e.g. renderDistance 16 to see 120 blocks down a shaft)."""
     run_dir.mkdir(parents=True, exist_ok=True)
-    (run_dir / "options.txt").write_text("".join(f"{k}:{v}\n" for k, v in CLIENT_OPTIONS.items()))
+    opts = dict(CLIENT_OPTIONS, **(extra or {}))
+    (run_dir / "options.txt").write_text("".join(f"{k}:{v}\n" for k, v in opts.items()))
 
 
 def x11_diag(out: Path, tag: str) -> None:
@@ -182,7 +185,7 @@ def main() -> int:
     ap.add_argument("--jars", default="dist")
     ap.add_argument("--out", default=str(mc.ROOT / "ci-out" / "videos"))
     ap.add_argument("--variants", default=None)
-    ap.add_argument("--timeout", type=int, default=2400)
+    ap.add_argument("--timeout", type=int, default=4800)
     a = ap.parse_args()
 
     data = mc.load_variants(a.variants)
@@ -208,6 +211,7 @@ def main() -> int:
     ok = False
     reason = ""
     raw = work / "raw.mkv"
+    segments: list[Path] = []
     try:
         # server
         sdir = work / "server"
@@ -236,7 +240,7 @@ def main() -> int:
         for k in ("CI", "GITHUB_ACTIONS"):
             env.pop(k, None)
         tc = mc.ROOT / "testclient"
-        write_options(tc / "run")
+        write_options(tc / "run", v.get("client_options"))
         clog = open(out / "client.log", "w")
         gradle = os.environ.get("GRADLE", "gradle")
         procs["client"] = subprocess.Popen([gradle, "runClient", "--no-daemon", "--console=plain", "-q"],
@@ -245,7 +249,10 @@ def main() -> int:
         status = work / "status"
         seen = 0
         t_end = time.time() + a.timeout
-        rec_t0 = None
+        seg_t0 = None
+        capture_s = 0.0
+        server_mark = 0
+        log_waits: list[str] = []
         while time.time() < t_end:
             if procs["client"].poll() is not None:
                 break
@@ -263,30 +270,46 @@ def main() -> int:
                     subprocess.run(["xdotool", "search", "--name", "Minecraft", "windowmove", "0", "0"],
                                    env=dict(os.environ, DISPLAY=DISPLAY), capture_output=True)
                     x11_diag(out, "joined")
-                if ev == "sync record":
+                if ev in ("sync record", "sync resume"):
+                    # `resume` starts a new segment after a `pause` (a cut: e.g. while a stab burst digs for minutes)
+                    seg = work / f"raw-{len(segments)}.mkv"
+                    segments.append(seg)
                     procs["ffmpeg"] = subprocess.Popen(
                         ["ffmpeg", "-y", "-v", "warning", "-f", "x11grab", "-draw_mouse", "0",
                          "-video_size", f"{W}x{H}", "-framerate", "30", "-i", f"{DISPLAY}+0,0",
                          "-c:v", "libx264", "-preset", "ultrafast", "-crf", "14", "-pix_fmt", "yuv420p",
-                         str(raw)], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
-                        stderr=open(out / "ffmpeg-capture.log", "w"))
+                         str(seg)], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                        stderr=open(out / f"ffmpeg-capture-{len(segments)}.log", "w"))
                     time.sleep(1.5)
-                    x11_diag(out, "record")
-                    rec_t0 = time.time()
-                    (work / "ack-record").touch()
-                elif ev == "sync stop":
+                    if ev == "sync record":
+                        x11_diag(out, "record")
+                        server_mark = srv.mark()
+                    seg_t0 = time.time()
+                    (work / ("ack-" + ev.split(" ", 1)[1])).touch()
+                elif ev in ("sync stop", "sync pause"):
                     p = procs.pop("ffmpeg", None)
                     if p:
                         try:
                             p.communicate(b"q", timeout=60)
                         except subprocess.TimeoutExpired:
                             p.kill()
-                    meta["capture_s"] = round(time.time() - (rec_t0 or time.time()), 1)
-                    (work / "ack-stop").touch()
+                    capture_s += time.time() - (seg_t0 or time.time())
+                    meta["capture_s"] = round(capture_s, 1)
+                    (work / ("ack-" + ev.split(" ", 1)[1])).touch()
+                elif ev.startswith("sync wait-log:"):
+                    # the driver waits until the server has logged this text (since recording started)
+                    log_waits.append(ev[len("sync "):])
                 elif ev == "done":
                     ok = True
                 elif ev.startswith("error"):
                     reason = ev
+            for w in list(log_waits):
+                with srv.lock:
+                    hit = any(w[len("wait-log:"):] in ln for ln in srv.lines[server_mark:])
+                if hit:
+                    print(f"[video] server logged {w[len('wait-log:'):]!r}", flush=True)
+                    (work / f"ack-{w}").touch()
+                    log_waits.remove(w)
             if ok:
                 break
             time.sleep(0.25)
@@ -322,6 +345,14 @@ def main() -> int:
     if not ok:
         errors.append(f"driver did not finish: {reason}")
     mp4 = out / f"video-{a.id}.mp4"
+    segments = [p for p in segments if p.exists() and p.stat().st_size > 0]
+    if len(segments) == 1:
+        segments[0].rename(raw)
+    elif segments:  # cuts: join the segments (same encoder settings, stream copy)
+        (work / "segments.txt").write_text("".join(f"file '{p}'\n" for p in segments))
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(work / "segments.txt"),
+                        "-c", "copy", str(raw)])
+        meta["segments"] = len(segments)
     if raw.exists() and raw.stat().st_size > 0:
         speed = meta["speed"]
         caption = f"{TITLE}  |  {v['weapon']}  -  {v['variant']}"

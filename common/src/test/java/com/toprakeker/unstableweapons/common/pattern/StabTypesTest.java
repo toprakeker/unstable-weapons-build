@@ -9,8 +9,11 @@ import org.junit.jupiter.api.Test;
 /** Column layouts of every stab type against the measured Orbital+ numbers (reference/observed/spec.md 4.2). */
 class StabTypesTest {
 
+    /** Orbital+ timing (one column every 2 ticks), which the layout tests compare against. */
+    private static final StabParams ORBITAL_PLUS_RATE = new StabParams(4, 0, LayoutStab.COLUMN_GAP, 1);
+
     private static List<StabColumn> cols(String type) {
-        return Patterns.STABS.get(type).columns(new StabParams(4, 0));
+        return Patterns.STABS.get(type).columns(ORBITAL_PLUS_RATE);
     }
 
     private static double r(StabColumn c) {
@@ -28,7 +31,42 @@ class StabTypesTest {
     }
 
     @Test
-    void everyMultiColumnTypeFiresOneColumnEveryTwoTicks() {
+    void defaultRateStartsEveryShapeInAQuickBurst() {
+        StabParams p = new StabParams(4, 0);
+        assertEquals(1, p.columnInterval());
+        assertEquals(6, p.columnsPerTick());
+        for (String id : Patterns.STABS.ids()) {
+            List<StabColumn> c = Patterns.STABS.get(id).columns(p);
+            for (int i = 0; i < c.size(); i++) assertEquals(i / 6, c.get(i).delayTicks(), id + " column " + i);
+            assertTrue(c.get(c.size() - 1).delayTicks() <= 60, id + ": every column started within 3 s");
+        }
+        assertEquals(43, Patterns.STABS.get("spiral").columns(p).get(260).delayTicks(), "261 columns: 2.2 s");
+        List<StabColumn> all = Patterns.STABS.get("circle").columns(new StabParams(4, 0, 0, 1));
+        assertTrue(all.stream().allMatch(c -> c.delayTicks() == 0), "interval 0 = all columns at once");
+        List<StabColumn> slow = Patterns.STABS.get("square").columns(new StabParams(4, 0, 5, 3));
+        assertEquals(List.of(0, 0, 0, 5, 5, 5, 10), slow.stream().limit(7).map(StabColumn::delayTicks).toList());
+    }
+
+    @Test
+    void everyShapedColumnIsADefaultStabColumn() {
+        for (StabParams p : List.of(new StabParams(4, 0), new StabParams(7, 12), new StabParams(1, 0, 3, 2))) {
+            StabColumn ref = Patterns.STABS.get("default").columns(p).get(0);
+            for (String id : Patterns.STABS.ids()) {
+                for (StabColumn c : Patterns.STABS.get(id).columns(p)) {
+                    assertEquals(ref.perBlock(), c.perBlock(), id + ": same TNT per level as the default stab");
+                }
+            }
+        }
+        var osc = com.toprakeker.unstableweapons.common.config.ArsenalSchemas.SYSTEMS.get("osc").create();
+        assertEquals(0, osc.getInt("stab.depth"), "default depth: the whole column, down to bedrock");
+        assertEquals(4, osc.getInt("stab.tntPerBlock"));
+        assertEquals(4.0, osc.getDouble(OscPatternSettings.POWER));
+        assertEquals(StabParams.DEFAULT_COLUMN_INTERVAL, osc.getInt(OscPatternSettings.STAB_COLUMN_INTERVAL));
+        assertEquals(StabParams.DEFAULT_COLUMNS_PER_TICK, osc.getInt(OscPatternSettings.STAB_COLUMNS_PER_TICK));
+    }
+
+    @Test
+    void everyMultiColumnTypeFiresOneColumnEveryTwoTicksAtOrbitalPlusRate() {
         for (String id : Patterns.STABS.ids()) {
             List<StabColumn> c = cols(id);
             for (int i = 0; i < c.size(); i++) {
@@ -266,6 +304,58 @@ class StabTypesTest {
         assertEquals(List.of("y5", "y4", "y3"), log);
         assertEquals(4, q.tick(1));
         assertFalse(q.busy());
+    }
+
+    @Test
+    void wholeColumnsStartTogetherUpToTheSafetyCapIgnoringTheTntBudget() {
+        List<String> log = new ArrayList<>();
+        StabQueue q = new StabQueue();
+        for (int i = 0; i < 8; i++) q.add(0, new FakeColumn("c" + i, 121, log), 2000, true); // 484 TNT each
+        assertEquals(4 * 484, q.tick(0, 16, true), "4 whole columns fit 2000, the adaptive 16 does not split them");
+        assertEquals(4, q.pending());
+        assertEquals(121 * 4, log.size(), "every level of each started column");
+        assertEquals(4 * 484, q.tick(1, 16, true));
+        assertFalse(q.busy());
+        assertEquals(8, q.columnsDone());
+        assertEquals(8 * 484, q.tntSpawned());
+        StabQueue one = new StabQueue();
+        one.add(0, new FakeColumn("big", 200, log), 100, true);
+        assertEquals(800, one.tick(0, 8, true), "the first column of a tick always goes, whole");
+    }
+
+    @Test
+    void wholeColumnsWaitWhileTheServerPaysBackSlowTicksButAlwaysProgress() {
+        List<String> log = new ArrayList<>();
+        StabQueue q = new StabQueue();
+        q.add(0, new FakeColumn("a", 10, log), 0, true);
+        q.add(0, new FakeColumn("b", 10, log), 0, true);
+        assertEquals(0, q.tick(0, 0, false), "debt left: wait");
+        assertEquals(80, q.tick(1, 0, true), "both, unlimited cap");
+        q.add(2, new FakeColumn("late", 10, log), 0, true);
+        for (int t = 2; t < 2 + StabQueue.MAX_ATOMIC_WAIT; t++) assertEquals(0, q.tick(t, 0, false));
+        assertEquals(40, q.tick(2 + StabQueue.MAX_ATOMIC_WAIT, 0, false), "never waits longer than MAX_ATOMIC_WAIT");
+        assertFalse(q.busy());
+    }
+
+    @Test
+    void timeDebtFollowsSlowTicks() {
+        StabBudget b = new StabBudget();
+        assertTrue(b.atomicReady());
+        b.update(3500, 1000, 4096);
+        assertEquals(2500, b.debtMs(), 1e-9);
+        assertFalse(b.atomicReady());
+        b.update(5, 1000, 4096);
+        b.update(5, 1000, 4096);
+        assertFalse(b.atomicReady(), "510 ms left");
+        b.update(5, 1000, 4096);
+        assertTrue(b.atomicReady(), "paid back by 3 fast ticks");
+        b.update(900, 1000, 4096);
+        assertTrue(b.atomicReady(), "under the target: no debt");
+        b.update(99_999, 0, 4096);
+        assertTrue(b.atomicReady(), "target 0 = safety net off");
+        b.update(5000, 1000, 0);
+        b.reset();
+        assertTrue(b.atomicReady());
     }
 
     @Test

@@ -289,8 +289,8 @@ class NukeTypesTest {
         var osc = com.toprakeker.unstableweapons.common.config.ArsenalSchemas.SYSTEMS.get("osc").create();
         assertEquals(4.0, osc.getDouble(OscPatternSettings.POWER));
         assertEquals(1.0, osc.getDouble(OscPatternSettings.DAMAGE));
-        assertEquals(256, osc.getInt(OscPatternSettings.STAB_TNT_PER_TICK));
-        assertEquals(45, osc.getInt(OscPatternSettings.STAB_TARGET_MSPT));
+        assertEquals(4096, osc.getInt(OscPatternSettings.STAB_TNT_PER_TICK));
+        assertEquals(1000, osc.getInt(OscPatternSettings.STAB_TARGET_MSPT));
         assertNull(osc.set(OscPatternSettings.POWER, "8"));
         assertNotNull(osc.set(OscPatternSettings.POWER, "-1"), "out of range");
         assertNull(OscPatternSettings.powerTag(4.0), "vanilla power: no tag");

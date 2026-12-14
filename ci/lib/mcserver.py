@@ -87,6 +87,40 @@ def merged(data: dict, v: dict) -> dict:
 _PH = re.compile(r"\{(x|y|z)([+-]\d+(?:\.\d+)?)?\}")
 
 
+_TICK_RATE = re.compile(r"^/?tick rate ([0-9.]+)\s*$")
+
+
+def clip_seconds(v: dict) -> float:
+    """Length of a variant's video in seconds. The scene runs at the base rate round(20 / slowdown) and the video is
+    sped up by 20 / base rate; a `tick rate X` command inside `fire_steps` / `fire_commands` changes the rate of the
+    waits after it (rate 1 = slow motion, rate 20 = time-lapse), `wait_ms` is real time."""
+    base = max(1, round(20 / max(1, int(v.get("slowdown", 4)))))
+    speed = 20 / base
+    rate = float(base)
+    pre = int(v.get("pre_ticks", 40))
+    secs = (pre // 2) / base / speed
+
+    def tick_rate(cmd: str) -> None:
+        nonlocal rate
+        m = _TICK_RATE.match(cmd.strip())
+        if m:
+            rate = max(1.0, float(m.group(1)))
+
+    for c in v.get("fire_commands", []) if v.get("fire") == "command" else []:
+        tick_rate(c)
+    for s in v.get("fire_steps", []) if v.get("fire") == "steps" else []:
+        if s.get("op") == "cmd":
+            tick_rate(str(s.get("value", "")))
+        elif s.get("op") == "wait":
+            secs += int(s.get("ticks", 0)) / rate / speed
+        elif s.get("op") == "wait_ms":
+            secs += int(s.get("ms", 0)) / 1000 / speed
+    if v.get("fire") == "rod_cast_reel":
+        secs += int(v.get("reel_after_ticks", 20)) / rate / speed
+    secs += (int(v.get("effect_ticks", 300)) + pre - pre // 2) / rate / speed
+    return secs
+
+
 def fill(text: str, target: tuple[int, int, int], player: str = PLAYER) -> str:
     """Replace {x} {y} {z}, {x+5} {y-3}, {x+9.5} ... and {player}; other braces (NBT, JSON) stay as they are."""
     def rep(m: re.Match) -> str:

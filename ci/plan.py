@@ -41,10 +41,10 @@ def main() -> int:
             raise SystemExit(f"{v['id']}: fire=command needs fire_commands")
         if v.get("enabled", True) is False or (only and v["id"] not in only):
             continue
-        waits = sum(int(s.get("ticks", 0)) for s in m.get("fire_steps", []) if s.get("op") == "wait")
-        clip = (int(m.get("pre_ticks", 40)) + int(m.get("effect_ticks", 300)) + waits) / 20
-        if not 6 <= clip <= 60:
-            raise SystemExit(f"{v['id']}: clip would be {clip:.0f}s (keep pre_ticks+effect_ticks+fire_steps waits in 6-60 s)")
+        clip = mc.clip_seconds(m)  # slow motion / time-lapse `tick rate` steps included
+        if not 6 <= clip <= 75:
+            raise SystemExit(f"{v['id']}: clip would be {clip:.0f}s (keep it in 6-75 s: pre_ticks, fire_steps waits, "
+                             "effect_ticks at the tick rate they run at)")
         if v.get("video", True):
             vids.append({"id": v["id"], "name": f"{v['weapon']} / {v['variant']}"})
         st = v.get("server_test")

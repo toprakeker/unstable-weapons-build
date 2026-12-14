@@ -5,11 +5,14 @@ import java.util.List;
 
 /**
  * A multi-column stab: a fixed list of column points (absolute orientation, not snapped to blocks), fired in list
- * order one column every {@value #COLUMN_GAP} ticks (Orbital+ timing). Each column is a full default stab column.
+ * order, {@link StabParams#columnsPerTick()} columns every {@link StabParams#columnInterval()} ticks (settings
+ * {@code stab.columnsPerTick} / {@code stab.columnInterval}; Orbital+ fired one column every {@value #COLUMN_GAP}
+ * ticks). Each column is a full default stab column: same TNT per level, same depth, same power.
  * Deterministic: the points depend on nothing but the type (StrictMath trig).
  */
 public abstract class LayoutStab implements StabType {
 
+    /** Orbital+'s column gap (ticks); ours is a setting. */
     public static final int COLUMN_GAP = 2;
 
     private final String id;
@@ -42,7 +45,7 @@ public abstract class LayoutStab implements StabType {
         List<StabColumn> out = new ArrayList<>(pts.size());
         for (int i = 0; i < pts.size(); i++) {
             double[] pt = pts.get(i);
-            out.add(new StabColumn(pt[0], pt[1], p.perBlock(), i * COLUMN_GAP));
+            out.add(new StabColumn(pt[0], pt[1], p.perBlock(), p.delayOf(i)));
         }
         return out;
     }

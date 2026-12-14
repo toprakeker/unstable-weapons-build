@@ -26,6 +26,10 @@ public final class PatternRuntime {
     private static final StabBudget BUDGET = new StabBudget();
     private static int cap = 256, targetMs = 45;
     private static long tickStart;
+    // stats of the current stab burst (queue busy -> idle), logged when it is done
+    private static boolean burstActive;
+    private static long burstStartNs, burstTicks;
+    private static double burstMaxMs, burstSumMs;
     private static boolean hooked;
 
     private PatternRuntime() {
@@ -55,7 +59,14 @@ public final class PatternRuntime {
     /** The stab queue; {@code maxPerTick} / {@code targetMs} (settings of the newest strike) bound its budget. */
     public static StabQueue stabQueue(int maxPerTick, int targetMspt) {
         hook();
-        if (!STABS.busy()) BUDGET.reset();
+        if (!STABS.busy()) {
+            BUDGET.reset();
+            STABS.resetStats();
+            burstStartNs = System.nanoTime();
+            burstActive = true;
+            burstTicks = 0;
+            burstMaxMs = burstSumMs = 0;
+        }
         cap = maxPerTick;
         targetMs = targetMspt;
         return STABS;
@@ -74,14 +85,30 @@ public final class PatternRuntime {
                 }
             }
         }
-        if (STABS.busy()) {
+        if (burstActive) {
             double ms = tickStart == 0 ? 0 : (System.nanoTime() - tickStart) / 1e6;
-            STABS.tick(server.getTicks(), BUDGET.update(ms, targetMs, cap));
+            burstTicks++;
+            burstSumMs += ms;
+            burstMaxMs = Math.max(burstMaxMs, ms);
+            int budget = BUDGET.update(ms, targetMs, cap);
+            if (STABS.busy()) {
+                STABS.tick(server.getTicks(), budget, BUDGET.atomicReady());
+            } else {
+                // the last columns went off in this tick: one line with the cost of the whole strike
+                burstActive = false;
+                double wall = (System.nanoTime() - burstStartNs) / 1e9;
+                com.toprakeker.unstableweapons.UnstableWeapons.LOG.info(String.format(java.util.Locale.ROOT,
+                        "stab columns done: %d column(s), %d TNT, %d ticks in %.1f s (%.1f TPS), "
+                                + "%.1f ms per tick on average, slowest tick %.0f ms",
+                        STABS.columnsDone(), STABS.tntSpawned(), burstTicks, wall, burstTicks / Math.max(wall, 1e-3),
+                        burstSumMs / Math.max(1, burstTicks), burstMaxMs));
+            }
         }
     }
 
     public static void clear() {
         KICKS.clear();
         STABS.clear();
+        burstActive = false;
     }
 }

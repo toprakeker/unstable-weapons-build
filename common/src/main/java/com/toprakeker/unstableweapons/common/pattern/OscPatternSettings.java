@@ -15,6 +15,10 @@ public final class OscPatternSettings {
     public static final String DAMAGE = "explosion.damage";
     public static final String STAB_TNT_PER_TICK = "stab.maxTntPerTick";
     public static final String STAB_TARGET_MSPT = "stab.targetMspt";
+    public static final String STAB_COLUMN_INTERVAL = "stab.columnInterval";
+    public static final String STAB_COLUMNS_PER_TICK = "stab.columnsPerTick";
+    public static final int DEFAULT_MAX_TNT_PER_TICK = 4096;
+    public static final int DEFAULT_TARGET_MSPT = 1000;
     public static final double VANILLA_POWER = 4.0;
     /** Command tags carrying a non-default power / damage multiplier on a nuke or stab TNT. */
     public static final String POWER_TAG_PREFIX = "uw_power=";
@@ -33,11 +37,16 @@ public final class OscPatternSettings {
                 "explosion power of nuke / stab TNT (vanilla TNT 4)"));
         osc.add(SettingKey.decimal(DAMAGE, 1.0, 0, 100,
                 "multiplier on the damage nuke / stab explosions deal to entities"));
-        osc.add(SettingKey.integer(STAB_TNT_PER_TICK, 256, 0, 100_000,
-                "most stab TNT spawned per tick by multi-column stabs, server wide (0 = no cap); "
-                        + "the default single-column stab is never split"));
-        osc.add(SettingKey.integer(STAB_TARGET_MSPT, 45, 0, 1000,
-                "multi-column stabs spawn fewer TNT per tick while a tick takes longer than this (ms; 0 = cap only)"));
+        osc.add(SettingKey.integer(STAB_COLUMN_INTERVAL, StabParams.DEFAULT_COLUMN_INTERVAL, 0, 200,
+                "ticks between two groups of columns of a shaped stab (0 = all columns at once)"));
+        osc.add(SettingKey.integer(STAB_COLUMNS_PER_TICK, StabParams.DEFAULT_COLUMNS_PER_TICK, 1, 1000,
+                "columns of a shaped stab that start together in one group"));
+        osc.add(SettingKey.integer(STAB_TNT_PER_TICK, DEFAULT_MAX_TNT_PER_TICK, 0, 1_000_000,
+                "safety cap: most stab TNT spawned in one tick, server wide; a column is never split, so a column "
+                        + "that does not fit waits for the next tick (0 = no cap)"));
+        osc.add(SettingKey.integer(STAB_TARGET_MSPT, DEFAULT_TARGET_MSPT, 0, 60_000,
+                "safety net: after a tick slower than this (ms), the next stab columns wait until fast ticks have "
+                        + "paid the excess back (0 = off)"));
     }
 
     /** Command tag for a non-default power, or null. */

@@ -5,24 +5,35 @@ import java.util.Iterator;
 import java.util.List;
 
 /**
- * Server-wide spawn queue for stab columns with a TNT-per-tick budget, so a 261-column spiral at depth 276 is spread
- * over ticks instead of stalling the server (Orbital+ froze / hit the watchdog there).
+ * Server-wide spawn queue for stab columns, so a 261-column spiral down to bedrock is spread over ticks instead of
+ * stalling the server (Orbital+ froze / hit the watchdog there).
  *
- * <p>Columns run in the order they were added once their due tick is reached. A column is walked (its levels are
- * fixed) when it starts; its levels are then spawned top-down, as many whole levels per tick as the budget allows
- * (the first level of a tick always goes, so every tick makes progress). A column that did not finish keeps the
- * queue: the next column starts only after it. {@code atomic} columns (the single-column default stab, where the
- * whole column must go off in one tick) are never split: they wait for a tick with room, or take a fresh tick alone.
- * Pure Java; the platforms implement {@link Column}.
+ * <p>Columns run in the order they were added once their due tick is reached; a column that has not run (or not
+ * finished) keeps the queue, later columns wait for it.
+ *
+ * <p>{@code atomic} columns (every stab column: the default stab and each column of a shaped stab) go off whole in
+ * one tick, exactly like the default stab, so each column of a shape digs the same shaft a default stab digs there.
+ * They are never split. All due columns start together (a shaped stab starts {@code stab.columnsPerTick} columns
+ * every {@code stab.columnInterval} ticks) as long as they fit the column's {@code cap} (the
+ * {@code stab.maxTntPerTick} safety cap; the first column of a tick always goes). Safety net: while the server still
+ * pays back the excess of ticks slower than {@code stab.targetMspt} ({@code atomicReady} false, see
+ * {@link StabBudget#atomicReady()}), due columns wait, at most {@value #MAX_ATOMIC_WAIT} ticks, so a strike always
+ * progresses on a busy server.
+ *
+ * <p>Non-atomic columns are spawned top-down level by level, as many whole levels per tick as the TNT budget allows
+ * (the first level of a tick always goes). Pure Java; the platforms implement {@link Column}.
  */
 public final class StabQueue {
+
+    /** Longest wait (ticks, once due) of an atomic column for the server to catch up. */
+    public static final int MAX_ATOMIC_WAIT = 100;
 
     /** One column in a world. */
     public interface Column {
         /** The block y levels (top-down) that get TNT; walked when the column starts unless taken earlier. */
         int[] levels();
 
-        /** Spawns the TNT of one level. @return TNT spawned (0 when the level is gone already) */
+        /** Spawns the TNT of one level. @return TNT spawned (0 when its chunk is not loaded) */
         int spawn(int y);
 
         int perBlock();
@@ -35,6 +46,7 @@ public final class StabQueue {
         final boolean atomic;
         int[] levels;
         int next;
+        int waited;
 
         Entry(long due, Column col, int cap, boolean atomic) {
             this.due = due;
@@ -45,6 +57,8 @@ public final class StabQueue {
     }
 
     private final List<Entry> entries = new ArrayList<>();
+    private long columnsDone;
+    private long tntSpawned;
 
     /** @param cap TNT per tick for the whole server while this column waits (0 = unlimited) */
     public void add(long dueTick, Column col, int cap, boolean atomic) {
@@ -60,20 +74,42 @@ public final class StabQueue {
         return entries.size();
     }
 
+    /** Columns finished since the last {@link #resetStats()}. */
+    public long columnsDone() {
+        return columnsDone;
+    }
+
+    /** TNT spawned since the last {@link #resetStats()}. */
+    public long tntSpawned() {
+        return tntSpawned;
+    }
+
+    public void resetStats() {
+        columnsDone = 0;
+        tntSpawned = 0;
+    }
+
     public void clear() {
         entries.clear();
     }
 
-    /** Runs the columns due at {@code now} within the budget. @return TNT spawned */
+    /** Runs the columns due at {@code now} within the budget, no time pacing. @return TNT spawned */
     public int tick(long now) {
-        return tick(now, 0);
+        return tick(now, 0, true);
+    }
+
+    /** {@link #tick(long, int, boolean)} without time pacing. */
+    public int tick(long now, int adaptive) {
+        return tick(now, adaptive, true);
     }
 
     /**
-     * @param adaptive budget from {@link StabBudget} (0 = none); the smaller of it and the column's cap applies
+     * @param adaptive    TNT budget from {@link StabBudget} (0 = none); the smaller of it and the column's cap applies
+     * @param atomicReady false while the server still pays back the tick time of earlier blasts: atomic columns wait
+     *                    (at most {@value #MAX_ATOMIC_WAIT} ticks once due)
      * @return TNT spawned
      */
-    public int tick(long now, int adaptive) {
+    public int tick(long now, int adaptive, boolean atomicReady) {
         if (entries.isEmpty()) return 0;
         int spawned = 0;
         long budget = -1;
@@ -85,26 +121,35 @@ public final class StabQueue {
                 if (adaptive > 0) budget = Math.min(budget, adaptive);
             }
             int per = Math.max(1, e.col.perBlock());
-            if (e.levels == null) {
-                if (e.atomic && spawned > 0 && spawned >= budget) break;
-                e.levels = e.col.levels();
-            }
             if (e.atomic) {
+                if (!atomicReady && e.waited < MAX_ATOMIC_WAIT) {
+                    e.waited++;
+                    break;
+                }
+                if (e.levels == null) e.levels = e.col.levels();
                 long need = (long) (e.levels.length - e.next) * per;
-                if (spawned > 0 && spawned + need > budget) break;
-                while (e.next < e.levels.length) spawned += e.col.spawn(e.levels[e.next++]);
+                long hardCap = e.cap <= 0 ? Long.MAX_VALUE : e.cap; // whole columns: only the safety cap, no TNT budget
+                if (spawned > 0 && spawned + need > hardCap) break; // a further column only when it fits this tick
+                int n = 0;
+                while (e.next < e.levels.length) n += e.col.spawn(e.levels[e.next++]);
+                spawned += n;
+                tntSpawned += n;
             } else {
+                if (e.levels == null) e.levels = e.col.levels();
                 while (e.next < e.levels.length) {
                     if (spawned > 0 && spawned + per > budget) break;
-                    spawned += e.col.spawn(e.levels[e.next++]);
+                    int n = e.col.spawn(e.levels[e.next++]);
+                    spawned += n;
+                    tntSpawned += n;
                 }
             }
             if (e.next >= e.levels.length) {
                 it.remove();
+                columnsDone++;
             } else {
                 break; // out of budget: later columns wait for this one
             }
-            if (spawned >= budget) break;
+            if (!e.atomic && spawned >= budget) break; // whole columns are bounded by the safety cap above
         }
         return spawned;
     }

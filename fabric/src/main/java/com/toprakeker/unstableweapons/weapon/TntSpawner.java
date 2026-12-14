@@ -119,7 +119,9 @@ public final class TntSpawner {
         @Override
         public int spawn(int y) {
             BlockPos pos = BlockPos.ofFloored(x, y, z);
-            if (!world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4) || world.getBlockState(pos).isAir()) return 0;
+            // every level of the walk gets its TNT, even when a neighbouring column has blown it away meanwhile: each
+            // column of a shaped stab is the column a default stab fires on the ground as it was at fire time
+            if (!world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)) return 0;
             for (int i = 0; i < col.perBlock(); i++) {
                 TntEntity hop = new TntEntity(world, x, y, z, null);
                 hop.setFuse(0);

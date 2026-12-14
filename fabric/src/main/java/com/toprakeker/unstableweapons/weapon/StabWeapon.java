@@ -45,7 +45,8 @@ public final class StabWeapon implements Weapon {
             return FireResult.fail("The orbital strike cannon only works in the Overworld");
         }
         StabType type = Patterns.STABS.getOrDefault(s.getString("stab.type"));
-        StabParams p = new StabParams(s.getInt("stab.tntPerBlock"), s.getInt("stab.depth"));
+        StabParams p = new StabParams(s.getInt("stab.tntPerBlock"), s.getInt("stab.depth"),
+                s.getInt(OscPatternSettings.STAB_COLUMN_INTERVAL), s.getInt(OscPatternSettings.STAB_COLUMNS_PER_TICK));
         Set<String> roof = roofSet(s.getString("stab.roofBlocks"));
         List<String> tags = NukeWeapon.explosionTags(s);
         List<StabColumn> cols = type.columns(p);
@@ -54,13 +55,14 @@ public final class StabWeapon implements Weapon {
             // the TOS stab: the whole column in this very tick
             now = new TntSpawner.Column(req.world(), req.block(), cols.get(0), roof, p.depth(), ArsenalIds.STAB_TAG, tags).runNow();
         } else {
-            // multi-column: one column every 2 ticks through the server-wide TNT-per-tick budget
+            // multi-column: stab.columnsPerTick whole columns every stab.columnInterval ticks; each column goes off in
+            // one tick like the default stab (never split), paced only by the server-wide safety net
             StabQueue q = PatternRuntime.stabQueue(s.getInt(OscPatternSettings.STAB_TNT_PER_TICK),
                     s.getInt(OscPatternSettings.STAB_TARGET_MSPT));
             long t = req.world().getServer().getTicks() + 1; // the queue runs at the end of the next tick
             for (StabColumn col : cols) {
                 q.add(t + col.delayTicks(), new TntSpawner.Column(req.world(), req.block(), col, roof, p.depth(),
-                        ArsenalIds.STAB_TAG, tags).snapshot(), 0, cols.size() == 1);
+                        ArsenalIds.STAB_TAG, tags).snapshot(), s.getInt(OscPatternSettings.STAB_TNT_PER_TICK), true);
             }
         }
         int columns = cols.size();
