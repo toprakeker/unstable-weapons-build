@@ -84,10 +84,12 @@ public final class TntSpawner {
         /**
          * Walks the column now and keeps the result: a multi-column stab takes every column's levels when it fires,
          * so its depth counts from the untouched surface (otherwise each column would dig {@code depth} levels below
-         * the holes of the columns before it).
+         * the holes of the columns before it). Columns in chunks that are not loaded at fire time are walked when they
+         * run.
          */
         public Column snapshot() {
-            snapshot = walk();
+            // a column in a chunk that is not loaded yet is walked when it runs instead (it may be loaded by then)
+            if (world.isChunkLoaded(MathHelper.floor(x) >> 4, MathHelper.floor(z) >> 4)) snapshot = walk();
             return this;
         }
 

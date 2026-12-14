@@ -68,10 +68,11 @@ public final class ThornsMachines {
             Machine m = it.next();
             if (m.schedule.tick()) {
                 Entity attacker = WeaponSupport.entity(m.attacker);
-                for (Iterator<UUID> ti = m.targets.iterator(); ti.hasNext(); ) {
-                    Entity e = WeaponSupport.entity(ti.next());
+                // iterate a copy: a killing hit fires the death event, which removes the target (onDeath)
+                for (UUID id : new ArrayList<>(m.targets)) {
+                    Entity e = WeaponSupport.entity(id);
                     if (!(e instanceof LivingEntity le) || le.isDead() || !le.isValid()) {
-                        ti.remove();
+                        m.targets.remove(id);
                         continue;
                     }
                     DamageSource src = attacker != null
@@ -87,7 +88,7 @@ public final class ThornsMachines {
                         m.hits++;
                         m.total += dmg;
                     }
-                    if (le.isDead()) ti.remove();
+                    if (le.isDead()) m.targets.remove(id);
                 }
             }
             if (m.targets.isEmpty() || m.schedule.expired()) {

@@ -89,7 +89,8 @@ public final class TntSpawner {
 
         /** Walks the column now and keeps the result (see the Fabric twin). */
         public Column snapshot() {
-            snapshot = walk();
+            // a column in a chunk that is not loaded yet is walked when it runs instead (it may be loaded by then)
+            if (world.isChunkLoaded((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4)) snapshot = walk();
             return this;
         }
 

@@ -107,6 +107,7 @@ def t_thorns(c):
     r.check("thorns: command accepted", any("Thorns machine linked" in x for x in out), " | ".join(out[-2:]))
     ok = c.died("TVictim", m, 30)
     r.check("thorns: target dies from the thorns hits", ok, f"after {time.time() - t0:.1f}s")
+    time.sleep(1.5)
     r.check("thorns: strike done logged", any("strike done thorns" in x for x in s.lines[-400:]))
 
 
