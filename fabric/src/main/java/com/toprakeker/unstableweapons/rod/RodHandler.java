@@ -1,6 +1,7 @@
 package com.toprakeker.unstableweapons.rod;
 
 import com.toprakeker.unstableweapons.UnstableWeapons;
+import com.toprakeker.unstableweapons.common.rod.RodUseGate;
 import com.toprakeker.unstableweapons.common.weapon.WeaponInfo;
 import com.toprakeker.unstableweapons.core.ArsenalState;
 import com.toprakeker.unstableweapons.core.ItemData;
@@ -22,6 +23,8 @@ import net.minecraft.util.Hand;
  */
 public final class RodHandler {
 
+    private final RodUseGate gate = new RodUseGate();
+
     public ActionResult onUse(ServerPlayerEntity player, ServerWorld world, Hand hand) {
         ItemStack stack = player.getStackInHand(hand);
         String weaponId = ItemData.weaponId(stack);
@@ -34,6 +37,12 @@ public final class RodHandler {
         if (uuid == null) return ActionResult.PASS;
         WeaponInfo info = weapon.info();
         if (info.item() == WeaponInfo.ItemBase.FISHING_ROD && stack.isOf(Items.FISHING_ROD)) {
+            // one click = one rod action: the repeats of a held use button (every 4 ticks) are swallowed
+            var server = world.getServer();
+            if (!gate.accept(uuid, server.getTicks(), System.nanoTime() / 1_000_000L,
+                    1000.0 / Math.max(0.1, server.getTickManager().getTickRate()))) {
+                return ActionResult.FAIL;
+            }
             return UnstableWeapons.get().rodModes().current().onUse(new RodUse(player, world, hand, stack, weapon, data, uuid));
         }
         if (info.trigger() == WeaponInfo.Trigger.USE) return useItem(player, world, hand, stack, weapon, data, uuid);

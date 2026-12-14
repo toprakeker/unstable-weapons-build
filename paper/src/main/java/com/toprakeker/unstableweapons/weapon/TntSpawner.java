@@ -4,6 +4,8 @@ import com.toprakeker.unstableweapons.UnstableWeaponsPlugin;
 import com.toprakeker.unstableweapons.common.pattern.OscPatternSettings;
 import com.toprakeker.unstableweapons.common.pattern.StabColumn;
 import com.toprakeker.unstableweapons.common.pattern.StabQueue;
+import com.toprakeker.unstableweapons.common.pattern.StrikeAudit;
+import com.toprakeker.unstableweapons.common.pattern.StrikeIsolation;
 import com.toprakeker.unstableweapons.common.pattern.TntSpawn;
 import java.util.Arrays;
 import java.util.List;
@@ -27,16 +29,33 @@ public final class TntSpawner {
      * @return TNT spawned in this tick
      */
     public static int spawn(World world, int x, int y, int z, List<TntSpawn> spawns, String tag, List<String> extraTags) {
+        return spawn(world, x, y, z, spawns, tag, extraTags, null);
+    }
+
+    /**
+     * @param audit when not null, every TNT is followed until it is gone and one "strike audit" line is logged
+     *              (only for patterns that spawn all their TNT at once)
+     */
+    public static int spawn(World world, int x, int y, int z, List<TntSpawn> spawns, String tag, List<String> extraTags,
+                            StrikeAudit audit) {
         int now = 0;
-        for (TntSpawn s : spawns) {
+        boolean atOnce = true;
+        for (TntSpawn s : spawns) atOnce &= s.delayTicks() <= 0;
+        final StrikeAudit au = atOnce ? audit : null;
+        TNTPrimed[] all = au == null ? null : new TNTPrimed[spawns.size()];
+        for (int i = 0; i < spawns.size(); i++) {
+            TntSpawn s = spawns.get(i);
             if (s.delayTicks() <= 0) {
-                one(world, x, y, z, s, tag, extraTags);
+                TNTPrimed tnt = one(world, x, y, z, s, tag, extraTags, au, i);
+                if (all != null) all[i] = tnt;
                 now++;
             } else {
                 Bukkit.getScheduler().runTaskLater(UnstableWeaponsPlugin.get(),
-                        () -> one(world, x, y, z, s, tag, extraTags), s.delayTicks());
+                        () -> one(world, x, y, z, s, tag, extraTags, null, 0), s.delayTicks());
             }
         }
+        PatternRuntime.strikeSpawned(StrikeIsolation.idOf(extraTags), now);
+        if (au != null) PatternRuntime.audit(au, x, y, z, spawns, all);
         return now;
     }
 
@@ -44,14 +63,16 @@ public final class TntSpawner {
         return spawn(world, x, y, z, spawns, tag, List.of());
     }
 
-    private static void one(World world, int x, int y, int z, TntSpawn s, String tag, List<String> extraTags) {
+    private static TNTPrimed one(World world, int x, int y, int z, TntSpawn s, String tag, List<String> extraTags,
+                                 StrikeAudit audit, int index) {
         TNTPrimed tnt = world.spawn(new Location(world, x + 0.5 + s.dx(), y + s.dy(), z + 0.5 + s.dz()), TNTPrimed.class, t -> {
             t.setFuseTicks(s.fuse());
             t.setVelocity(new Vector(s.vx(), s.vy(), s.vz()));
             if (tag != null) t.addScoreboardTag(tag);
             tag(t, extraTags);
         });
-        if (s.hasKick()) PatternRuntime.kick(tnt, s.fuse(), s.kickAge(), new Vector(s.kvx(), s.kvy(), s.kvz()));
+        if (s.hasKick()) PatternRuntime.kick(tnt, s.fuse(), s.kickAge(), new Vector(s.kvx(), s.kvy(), s.kvz()), audit, index);
+        return tnt;
     }
 
     /** Extra tags + the explosion power from a {@code uw_power=} tag (Bukkit: the TNT's yield). */

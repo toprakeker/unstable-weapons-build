@@ -39,6 +39,12 @@ public final class OscPatternSettings {
                 "explosion power of nuke / stab TNT (vanilla TNT 4)"));
         osc.add(SettingKey.decimal(DAMAGE, 1.0, 0, 100,
                 "multiplier on the damage nuke / stab explosions deal to entities"));
+        osc.add(SettingKey.bool(StrikeIsolation.ISOLATE, true,
+                "TNT of a nuke strike is not pushed by the explosions of other nuke strikes, so nukes fired close "
+                        + "together in space and time each keep their shape (blocks and damage are not changed)"));
+        osc.add(SettingKey.bool(StrikeIsolation.AUDIT, false,
+                "debug: log one 'strike audit' line per nuke strike (kick / position error against the first "
+                        + "undisturbed strike of the same type and size)"));
         osc.add(SettingKey.integer(STAB_SHAPE_TNT_PER_BLOCK, StabParams.DEFAULT_SHAPE_TNT_PER_BLOCK, 1, 64,
                 "TNT per non-air level in each column of a shaped stab (square, circle, ...); the single stab uses "
                         + "stab.tntPerBlock"));

@@ -3,6 +3,7 @@ package com.toprakeker.unstableweapons.weapon;
 import com.toprakeker.unstableweapons.UnstableWeapons;
 import com.toprakeker.unstableweapons.common.pattern.StabColumn;
 import com.toprakeker.unstableweapons.common.pattern.StabQueue;
+import com.toprakeker.unstableweapons.common.pattern.StrikeAudit;
 import com.toprakeker.unstableweapons.common.pattern.TntSpawn;
 import java.util.List;
 import java.util.Set;
@@ -26,16 +27,32 @@ public final class TntSpawner {
      * @return TNT spawned in this tick
      */
     public static int spawn(ServerWorld world, BlockPos target, List<TntSpawn> spawns, String tag, List<String> extraTags) {
+        return spawn(world, target, spawns, tag, extraTags, null);
+    }
+
+    /**
+     * @param audit when not null, every TNT is followed until it is gone and one "strike audit" line is logged
+     *              (only for patterns that spawn all their TNT at once)
+     */
+    public static int spawn(ServerWorld world, BlockPos target, List<TntSpawn> spawns, String tag, List<String> extraTags,
+                            StrikeAudit audit) {
         int now = 0;
-        for (TntSpawn s : spawns) {
+        boolean atOnce = true;
+        for (TntSpawn s : spawns) atOnce &= s.delayTicks() <= 0;
+        if (!atOnce) audit = null;
+        TntEntity[] all = audit == null ? null : new TntEntity[spawns.size()];
+        for (int i = 0; i < spawns.size(); i++) {
+            TntSpawn s = spawns.get(i);
             if (s.delayTicks() <= 0) {
-                one(world, target, s, tag, extraTags);
+                TntEntity tnt = one(world, target, s, tag, extraTags, audit, i);
+                if (all != null) all[i] = tnt;
                 now++;
             } else {
                 UnstableWeapons.get().scheduler().after(world.getServer(), s.delayTicks(),
-                        () -> one(world, target, s, tag, extraTags));
+                        () -> one(world, target, s, tag, extraTags, null, 0));
             }
         }
+        if (audit != null) PatternRuntime.audit(audit, target, spawns, all);
         return now;
     }
 
@@ -43,14 +60,16 @@ public final class TntSpawner {
         return spawn(world, target, spawns, tag, List.of());
     }
 
-    private static void one(ServerWorld world, BlockPos t, TntSpawn s, String tag, List<String> extraTags) {
+    private static TntEntity one(ServerWorld world, BlockPos t, TntSpawn s, String tag, List<String> extraTags,
+                                 StrikeAudit audit, int index) {
         TntEntity tnt = new TntEntity(world, t.getX() + 0.5 + s.dx(), t.getY() + s.dy(), t.getZ() + 0.5 + s.dz(), null);
         tnt.setFuse(s.fuse());
         tnt.setVelocity(s.vx(), s.vy(), s.vz());
         if (tag != null) tnt.addCommandTag(tag);
         for (String x : extraTags) tnt.addCommandTag(x);
         world.spawnEntity(tnt);
-        if (s.hasKick()) PatternRuntime.kick(tnt, s.fuse(), s.kickAge(), new Vec3d(s.kvx(), s.kvy(), s.kvz()));
+        if (s.hasKick()) PatternRuntime.kick(tnt, s.fuse(), s.kickAge(), new Vec3d(s.kvx(), s.kvy(), s.kvz()), audit, index);
+        return tnt;
     }
 
     /**

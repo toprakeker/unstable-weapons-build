@@ -85,7 +85,7 @@ commit as the feature. Run `python3 ci/plan.py --list` to validate. Fields (defa
 | `pre_ticks`, `effect_ticks` | game ticks recorded before firing / after firing. Clip length (`mc.clip_seconds`, 6-75 s): every wait counts at the tick rate it runs at, so a `fire_steps` `tick rate 1` makes slow motion and `tick rate 20` a time-lapse; `effect_ticks` run at the last rate set |
 | `slowdown` | the scene runs at `/tick rate 20/slowdown` and the video is sped back up, so software rendering keeps up; 4 is normal, 8 for thousands of entities |
 | `caption` | optional second caption line |
-| `server_test` | `platforms` (default fabric+paper), `setup`, `run` (fire commands), `expect` list of `execute if ...` tests polled until `min` (default 1) within `within_s`, `expect_log` list of `{"log": regex, "within_s"}` that must show up in the server log (placeholders filled), `teardown` (commands after the checks: put back global settings the test changed) |
+| `server_test` | `platforms` (default fabric+paper), `setup`, `run` (fire commands), `expect` list of `execute if ...` tests polled until `min` (default 1) within `within_s`, `expect_log` list of `{"log": regex, "within_s"}` that must show up in the server log (placeholders filled; with `"count": n` the regex must match exactly n lines, counted `within_s` seconds after the other checks), `teardown` (commands after the checks: put back global settings the test changed) |
 | `server_mods` | extra Fabric server mods for this variant's server (video) / the Fabric server-test server: `[{"file", "url", "sha256"}]`, e.g. Carpet for fake players (`player X spawn`, `player X use once`) |
 | `platform` | video only: `fabric` (default) or `paper` - the same Fabric client then joins a Paper server with the plugin |
 | `client_options`, `server_view_distance` | video only: `options.txt` overrides and the server's view distance (default 10). The client renders min(renderDistance, server view distance) chunks and fog ends there (x 16 blocks, also straight down): `{"renderDistance": 20}` + `server_view_distance: 16` let a high camera see the bedrock floor 120+ blocks below a stab |
@@ -95,7 +95,7 @@ vanilla never draws the local player unless the camera is on it, so the shooter 
 `mode: player` + `perspective: back` when the player is the effect (wolves around the player, stasis teleport).
 
 `setup` (video and server test) may contain the pseudo command `sleep <seconds>` (e.g. after spawning fake players);
-a server test `run` also `wait-log <text>` (waits up to `wait_log_s`, default 1800, for that server log line, e.g.
+a server test `run` also `wait-log <text>` (placeholders filled; waits up to `wait_log_s`, default 1800, for that server log line, e.g.
 `wait-log stab columns done`, so the test does not `forceload remove` a shape that is still digging).
 
 Placeholders: `{x} {y} {z}` = target block (videos: 0 56 0, top of the flat world; server tests: one spot per

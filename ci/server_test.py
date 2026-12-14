@@ -83,7 +83,7 @@ def main() -> int:
                     time.sleep(float(c.split()[1]))
                     continue
                 if c.startswith("wait-log "):  # pseudo command: wait until the server logged this text (this variant)
-                    srv.wait_for(re.escape(c[len("wait-log "):]), float(st.get("wait_log_s", 1800)), since)
+                    srv.wait_for(re.escape(mc.fill(c[len("wait-log "):], target)), float(st.get("wait_log_s", 1800)), since)
                     continue
                 srv.send(mc.fill(c, target))
             for e in st.get("expect", []):
@@ -105,9 +105,19 @@ def main() -> int:
                 res["ok"] &= ok
             for e in st.get("expect_log", []):  # regex that must appear in the server log after this test started
                 pat = mc.fill(e["log"], target)
+                if "count" in e:  # exactly this many matching lines, counted `within_s` seconds from now
+                    time.sleep(float(e.get("within_s", 5)))
+                    with srv.lock:
+                        hits = [ln for ln in srv.lines[since:] if re.search(pat, ln)]
+                    ok = len(hits) == int(e["count"])
+                    res["checks"].append({"check": "log count: " + pat, "need": int(e["count"]), "got": len(hits), "ok": ok})
+                    print(f"  {'PASS' if ok else 'FAIL'} log /{pat}/ x{len(hits)} (need exactly {e['count']})", flush=True)
+                    res["ok"] &= ok
+                    continue
                 try:
-                    srv.wait_for(pat, float(e.get("within_s", 30)), since)
+                    hit = srv.wait_for(pat, float(e.get("within_s", 30)), since)
                     ok = True
+                    print(f"  log: {hit.string.strip()[-300:]}", flush=True)
                 except TimeoutError:
                     ok = False
                 res["checks"].append({"check": "log: " + pat, "need": 1, "got": int(ok), "ok": ok})

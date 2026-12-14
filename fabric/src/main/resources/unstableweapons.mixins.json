@@ -12,6 +12,7 @@
     "OscExplosionDamageMixin",
     "ProjectileEntityMixin",
     "StasisCopyHopperMixin",
+    "StrikeTntMixin",
     "StasisCopySlotMixin",
     "TotemOfNullMixin",
     "TotemPopMixin",

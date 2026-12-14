@@ -2,11 +2,13 @@ package com.toprakeker.unstableweapons.rod;
 
 import com.toprakeker.unstableweapons.UnstableWeaponsPlugin;
 import com.toprakeker.unstableweapons.common.ArsenalIds;
+import com.toprakeker.unstableweapons.common.rod.RodUseGate;
 import com.toprakeker.unstableweapons.common.weapon.WeaponInfo;
 import com.toprakeker.unstableweapons.core.ArsenalState;
 import com.toprakeker.unstableweapons.core.ItemData;
 import com.toprakeker.unstableweapons.weapon.FireRequest;
 import com.toprakeker.unstableweapons.weapon.Weapon;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
@@ -24,6 +26,11 @@ import org.bukkit.inventory.ItemStack;
  * vanilla / unstable rods). USE-trigger items (railgun crossbow): PlayerInteractEvent, fired here.
  */
 public final class RodHandler implements Listener {
+
+    private static final java.util.Set<PlayerFishEvent.State> CLICK_STATES = java.util.EnumSet.of(
+            PlayerFishEvent.State.FISHING, PlayerFishEvent.State.REEL_IN, PlayerFishEvent.State.IN_GROUND,
+            PlayerFishEvent.State.CAUGHT_ENTITY, PlayerFishEvent.State.CAUGHT_FISH, PlayerFishEvent.State.FAILED_ATTEMPT);
+    private final RodUseGate gate = new RodUseGate();
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onFish(PlayerFishEvent event) {
@@ -49,6 +56,13 @@ public final class RodHandler implements Listener {
         ItemData.Snapshot data = ItemData.read(stack);
         String uuid = data.getString(ArsenalIds.ITEM_UUID);
         if (uuid == null) return;
+        // one click = one rod action: the repeats of a held use button (every 4 ticks) are swallowed. Only the
+        // states a click causes count (not a fish biting or the bobber hitting something on its own).
+        if (CLICK_STATES.contains(event.getState()) && !gate.accept(uuid, Bukkit.getCurrentTick(),
+                System.nanoTime() / 1_000_000L, 1000.0 / Math.max(0.1, Bukkit.getServerTickManager().getTickRate()))) {
+            event.setCancelled(true);
+            return;
+        }
         UnstableWeaponsPlugin.get().rodModes().current().onFish(event, new RodUse(player, hand, stack, w, data, uuid));
     }
 

@@ -52,6 +52,14 @@ rl.on('line', async (line) => {
       case 'look': await b.lookAt(new Vec3(c.pos[0], c.pos[1], c.pos[2]), true); out({ ev: 'looked', name: c.name }); break;
       case 'lookdir': await b.look(c.yaw, c.pitch, true); out({ ev: 'looked', name: c.name }); break;
       case 'use': b.activateItem(c.offhand === true); setTimeout(() => { try { b.deactivateItem(); } catch (e) {} }, 50); out({ ev: 'used', name: c.name }); break;
+      case 'hold': { // the use button held down: vanilla sends a use every 4 ticks (0.2 s); c.n uses
+        let n = c.n || 10;
+        const iv = setInterval(() => {
+          try { b.activateItem(false); setTimeout(() => { try { b.deactivateItem(); } catch (e) {} }, 20); } catch (e) {}
+          if (--n <= 0) { clearInterval(iv); out({ ev: 'held', name: c.name }); }
+        }, c.every || 200);
+        break;
+      }
       case 'slot': b.setQuickBarSlot(c.n); break;
       case 'quit': b.quit('bye'); break;
       case 'respawn': b.respawn(); break;
