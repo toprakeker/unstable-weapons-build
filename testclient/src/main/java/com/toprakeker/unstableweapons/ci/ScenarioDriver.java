@@ -281,7 +281,8 @@ public final class ScenarioDriver implements ClientModInitializer {
             }
             case "use_block" -> { // right click the block in the crosshair (open a barrel, press a button)
                 if (client.interactionManager == null) return;
-                if (client.crosshairTarget instanceof net.minecraft.util.hit.BlockHitResult hit
+                // own ray from the current look (the crosshair target is only refreshed by the next frame)
+                if (player.raycast(player.getBlockInteractionRange(), 1.0f, false) instanceof net.minecraft.util.hit.BlockHitResult hit
                         && hit.getType() == net.minecraft.util.hit.HitResult.Type.BLOCK) {
                     var result = client.interactionManager.interactBlock(player, Hand.MAIN_HAND, hit);
                     if (result.isAccepted()) player.swingHand(Hand.MAIN_HAND);
