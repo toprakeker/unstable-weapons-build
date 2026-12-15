@@ -361,6 +361,11 @@ def t_double(c):
             for (wid, args), ((sx, sz), (x, z)) in zip((("wither", "wither 1 shots=1 radius=12"),
                                                         ("stab", "stab 1 stab.depth=4")), spots[mode]):
                 s.send(f"clear {P}")
+                # flat ground from the stand to the target, whatever earlier tests blew up there
+                z0, z1 = min(sz, z) - 3, max(sz, z) + 3
+                s.send(f"fill {sx - 3} {GROUND - 2} {z0} {sx + 3} {GROUND - 1} {z1} minecraft:dirt")
+                s.send(f"fill {sx - 3} {GROUND} {z0} {sx + 3} {GROUND} {z1} minecraft:grass_block")
+                s.send(f"fill {sx - 3} {GROUND + 1} {z0} {sx + 3} {GROUND + 8} {z1} minecraft:air")
                 s.send(f"tp {P} {sx + 0.5} {STAND} {sz + 0.5}")
                 time.sleep(0.6)
                 s.send(f"orbital give {P} {args}")
