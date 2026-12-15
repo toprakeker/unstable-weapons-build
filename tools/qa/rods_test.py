@@ -349,13 +349,17 @@ def t_double(c):
     (wither cannon), in the unstable (default) and vanilla rod modes."""
     r, s = c.r, c.s
     prep(c)
-    spots = {"unstable": [(34, -30), (-32, 30)], "vanilla": [(34, 30), (-32, -30)]}  # away from the other tests
+    # (stand, target) per shot, away from the craters of the other tests (the player must stand on flat ground:
+    # from inside a crater the looked-at block is the crater wall)
+    spots = {"unstable": [((45, 45), (45, 31)), ((-45, 45), (-45, 31))],
+             "vanilla": [((45, -45), (45, -31)), ((-45, -45), (-45, -31))]}
     try:
         for mode in ("unstable", "vanilla"):
             s.send(f"oconfig rod {mode}")
-            for (wid, args), (x, z) in zip((("wither", "wither 1 shots=1 radius=12"), ("stab", "stab 1 stab.depth=4")),
-                                           spots[mode]):
+            for (wid, args), ((sx, sz), (x, z)) in zip((("wither", "wither 1 shots=1 radius=12"),
+                                                        ("stab", "stab 1 stab.depth=4")), spots[mode]):
                 s.send(f"clear {P}")
+                s.send(f"tp {P} {sx + 0.5} {STAND} {sz + 0.5}")
                 time.sleep(0.6)
                 s.send(f"orbital give {P} {args}")
                 time.sleep(1)
