@@ -1,26 +1,23 @@
 package com.toprakeker.unstableweapons.weapon;
 
-import com.toprakeker.unstableweapons.UnstableWeapons;
 import com.toprakeker.unstableweapons.common.pattern.Patterns;
 import com.toprakeker.unstableweapons.common.settings.Settings;
 import com.toprakeker.unstableweapons.common.weapon.BuiltinWeapons;
 import com.toprakeker.unstableweapons.common.weapon.WeaponInfo;
+import com.toprakeker.unstableweapons.common.wither.WitherParams;
 import com.toprakeker.unstableweapons.common.wither.WitherType;
-import com.toprakeker.unstableweapons.weapon.wither.CannonConfig;
-import com.toprakeker.unstableweapons.weapon.wither.WitherCannon;
+import com.toprakeker.unstableweapons.weapon.wither.WitherStrike;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 
-/**
- * Orbital Wither Cannon 1.0.8. The strike is the 1.0.8 code copied into {@code weapon/wither} (Strike,
- * CannonConfig); this class only maps a {@link FireRequest} onto it. Running strikes are ticked by the mod at the
- * end of every server tick, like WitherCannonMod.
- */
+/** Orbital Wither Cannon 1.0.8 merged in. Running strikes are ticked by the mod every server tick. */
 public final class WitherCannonWeapon implements Weapon {
 
-    private final WitherCannon cannon = new WitherCannon();
+    private final List<WitherStrike> strikes = new ArrayList<>();
 
     @Override
     public WeaponInfo info() {
@@ -37,30 +34,39 @@ public final class WitherCannonWeapon implements Weapon {
         stack.setDamage(stack.getMaxDamage() - 4); // 4 durability left, like the original rod
     }
 
+
     @Override
     public FireResult fire(FireRequest req) {
-        Settings s = req.settings(); // system settings + the item's overrides (radius=, shots=, ...)
+        Settings s = req.settings();
         WitherType type = Patterns.WITHERS.getOrDefault(s.getString("type"));
-        Settings system = UnstableWeapons.get().config().system(info().system());
-        CannonConfig cfg = WitherCannon.config(system, s);
-        double radius = s.getDouble("radius");
-        int shots = s.getInt("shots");
+        Settings system = com.toprakeker.unstableweapons.UnstableWeapons.get().config().system(info().system());
+        s = s.copy(); // Orbital+ style keys: shots-amount, density, range (0 = classic shots / skulls / radius)
+        s.setValue("shots", com.toprakeker.unstableweapons.common.weapon.WeaponSystems.witherShots(s.getInt("shots"), s.getInt("shots-amount")));
+        s.setValue("skulls", com.toprakeker.unstableweapons.common.weapon.WeaponSystems.witherSkulls(s.getInt("skulls"), s.getDouble("density")));
+        WitherParams p = WitherParams.of(system, s);
+        double radius = com.toprakeker.unstableweapons.common.weapon.WeaponSystems.witherRadius(s.getDouble("radius"), s.getDouble("range"));
         ServerPlayerEntity owner = req.player();
-        if (owner != null && req.source() == FireRequest.Source.ROD) { // WitherCannonMod.fire
+        if (owner != null && req.source() == FireRequest.Source.ROD) {
             req.world().playSound(null, owner.getX(), owner.getY(), owner.getZ(), SoundEvents.BLOCK_BEACON_ACTIVATE,
                     SoundCategory.PLAYERS, 1.0f, 0.6f);
         }
-        int perSalvo = cannon.fire(req.world(), req.point(), owner, cfg, radius, shots, type);
-        return FireResult.ok(perSalvo, "wither cannon " + type.id() + ": " + shots + " salvos, radius " + radius
-                + ", " + perSalvo + " skulls per salvo");
+        WitherStrike strike = new WitherStrike(req.world(), req.point(), owner, p, type, radius, p.shots());
+        strike.interval(s.getInt("interval"));
+        strikes.add(strike);
+        strike.tick(); // first salvo leaves in this tick, like the original (next ticks: UnstableWeapons tick)
+        return FireResult.ok(strike.spawned(), "wither cannon " + type.id() + ": " + p.shots() + " salvos, radius "
+                + radius + ", " + strike.spawned() + " skulls in the first salvo");
     }
 
     public void tick() {
-        cannon.tick();
+        if (!strikes.isEmpty()) strikes.removeIf(s -> !s.tick());
     }
 
     /** @return strikes stopped */
     public int stopAll() {
-        return cannon.stopAll();
+        int n = strikes.size();
+        strikes.forEach(WitherStrike::cancel);
+        strikes.clear();
+        return n;
     }
 }

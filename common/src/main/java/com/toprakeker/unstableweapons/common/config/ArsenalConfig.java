@@ -17,8 +17,6 @@ public final class ArsenalConfig {
 
     private final Settings global = ArsenalSchemas.GLOBAL.create();
     private final Map<String, Settings> systems = new LinkedHashMap<>();
-    /** One-time imports already done on this server (e.g. {@code WitherCannonMigration.MARKER}); persisted. */
-    private final java.util.Set<String> migrations = new java.util.LinkedHashSet<>();
 
     public ArsenalConfig() {
         for (SettingsSchema s : ArsenalSchemas.SYSTEMS.values()) systems.put(s.id(), s.create());
@@ -37,17 +35,12 @@ public final class ArsenalConfig {
         return systems;
     }
 
-    public java.util.Set<String> migrations() {
-        return migrations;
-    }
-
     public Map<String, Object> toTree() {
         Map<String, Object> root = new LinkedHashMap<>();
         root.put("global", global.toMap());
         Map<String, Object> sys = new LinkedHashMap<>();
         for (Map.Entry<String, Settings> e : systems.entrySet()) sys.put(e.getKey(), e.getValue().toMap());
         root.put("systems", sys);
-        if (!migrations.isEmpty()) root.put("migrations", new ArrayList<>(migrations));
         return root;
     }
 
@@ -58,18 +51,8 @@ public final class ArsenalConfig {
         if (root == null) return warnings;
         if (root.get("global") instanceof Map<?, ?> g) warnings.addAll(global.load((Map<String, ?>) g));
         Map<?, ?> sys = root.get("systems") instanceof Map<?, ?> m ? m : Map.of();
-        if (root.get("migrations") instanceof java.util.Collection<?> done) for (Object o : done) migrations.add(String.valueOf(o));
         for (Map.Entry<String, Settings> e : systems.entrySet()) {
             Object v = sys.get(e.getKey());
-            if (e.getKey().equals(ArsenalSchemas.WITHER_CANNON) && v instanceof Map<?, ?> wm) {
-                Map<String, Object> copy = new LinkedHashMap<>();
-                wm.forEach((k, val) -> copy.put(String.valueOf(k), val));
-                List<String> notes = com.toprakeker.unstableweapons.common.wither.WitherCannonMigration.upgradeLegacy(copy);
-                if (!notes.isEmpty()) {
-                    warnings.addAll(notes);
-                    v = copy;
-                }
-            }
             warnings.addAll(e.getValue().load(v instanceof Map<?, ?> vm ? (Map<String, ?>) vm : null));
         }
         for (Object k : sys.keySet()) if (!systems.containsKey(String.valueOf(k))) warnings.add("unknown system '" + k + "' ignored");
@@ -77,7 +60,6 @@ public final class ArsenalConfig {
     }
 
     public void resetAll() {
-        migrations.clear();
         global.reset();
         systems.values().forEach(Settings::reset);
     }

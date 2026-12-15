@@ -1,20 +1,22 @@
 package com.toprakeker.unstableweapons.weapon.wither;
 
 import com.toprakeker.unstableweapons.common.ArsenalIds;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.bukkit.entity.Entity;
 import org.bukkit.util.Vector;
 
-/** Server-wide wither cannon state for the rest of the plugin (CannonLimits of Orbital Wither Cannon 1.0.8). */
+/** Server-wide wither cannon state (was CannonLimits in Orbital Wither Cannon). */
 public final class WitherCannonAccess {
 
-    /** Cannon skulls owned by a running strike (the copied 1.0.8 {@link CannonLimits#LIVE}). */
-    public static final Set<UUID> LIVE = CannonLimits.LIVE;
+    /** Cannon skulls owned by a running strike. Anything tagged but not in here is an orphan. */
+    public static final Set<UUID> LIVE = new HashSet<>();
 
-    /** Lane velocity of every live cannon skull (the copied 1.0.8 {@link CannonLimits#LANE}). */
-    public static final Map<UUID, Vector> LANE = CannonLimits.LANE;
+    /** Lane velocity of every live cannon skull; restored right after any explosion pushes it. */
+    public static final Map<UUID, Vector> LANE = new HashMap<>();
 
     private WitherCannonAccess() {
     }

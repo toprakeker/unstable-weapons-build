@@ -67,9 +67,6 @@ public final class MenuSession {
     private int amount = 1;
     private boolean infinite;
     private Integer size;
-    /** Wither cannon per-rod radius / salvos (Wither Cannon 1.0.8 {@code give [radius] [shots]}); null = server setting. */
-    private Integer witherRadius;
-    private Integer witherShots;
     private final Map<String, String> victims = new LinkedHashMap<>();
     private Spot spot = Spot.HERE;
     private String system;
@@ -273,8 +270,6 @@ public final class MenuSession {
             weapon = id;
             variant = null;
             size = null;
-            witherRadius = null;
-            witherShots = null;
             victims.clear();
             spot = Spot.HERE;
         }
@@ -348,10 +343,6 @@ public final class MenuSession {
         sum.lore("Amount: " + noun(weapon, amount), "white");
         sum.lore("Infinite: " + (infinite ? "yes (never breaks)" : "no (breaks after its shot)"), "white");
         if (weapon.equals("nuke")) sum.lore("Explosion size: " + (size == null ? systemNukeSize() : size) + " rings", "white");
-        if (weapon.equals("wither")) {
-            sum.lore("Landing radius: " + (witherRadius == null ? fmt(systemWither("radius")) : witherRadius) + " blocks", "white");
-            sum.lore("Salvos: " + (witherShots == null ? fmt(systemWither("shots")) : witherShots), "white");
-        }
         if (MenuWeapons.needsVictims(weapon)) {
             sum.wrap("Victims: " + (victims.isEmpty() ? "nobody yet" : String.join(", ", victims.values())), "white");
         }
@@ -381,28 +372,6 @@ public final class MenuSession {
             p.set(22, s, c -> size = null);
             p.set(24, Icon.of("minecraft:lime_concrete", "Bigger").color("green").lore("+1 ring").lore("Shift-click: +5 rings"),
                     c -> size = clampSize(cur + (c.shift() ? 5 : 1)));
-        } else if (weapon.equals("wither")) {
-            // per rod, like Wither Cannon 1.0.8's /withercannon give [player] [amount] [radius] [shots]
-            int sysR = (int) Math.round(systemWither("radius"));
-            int curR = witherRadius == null ? sysR : witherRadius;
-            p.set(19, Icon.of("minecraft:red_concrete", "Smaller radius").color("red").lore("-1 block").lore("Shift-click: -10 blocks"),
-                    c -> witherRadius = clampInt(curR - (c.shift() ? 10 : 1), 4, 200));
-            Icon r = Icon.of("minecraft:wither_skeleton_skull", "Landing radius: " + curR).color("gold")
-                    .lore(curR + " blocks, from 4 to 200").lore("Server setting: " + fmt(systemWither("radius")), "dark_gray");
-            if (witherRadius != null) r.lore("Click: back to the server setting", "yellow");
-            p.set(20, r, c -> witherRadius = null);
-            p.set(21, Icon.of("minecraft:lime_concrete", "Bigger radius").color("green").lore("+1 block").lore("Shift-click: +10 blocks"),
-                    c -> witherRadius = clampInt(curR + (c.shift() ? 10 : 1), 4, 200));
-            int sysS = (int) Math.round(systemWither("shots"));
-            int curS = witherShots == null ? sysS : witherShots;
-            p.set(23, Icon.of("minecraft:red_concrete", "Fewer salvos").color("red").lore("-1 salvo").lore("Shift-click: -5 salvos"),
-                    c -> witherShots = clampInt(curS - (c.shift() ? 5 : 1), 1, 100));
-            Icon s = Icon.of("minecraft:fire_charge", "Salvos: " + curS).color("gold").count(Math.min(64, curS))
-                    .lore("Times the cannon fires, 1 to 100").lore("Server setting: " + sysS, "dark_gray");
-            if (witherShots != null) s.lore("Click: back to the server setting", "yellow");
-            p.set(24, s, c -> witherShots = null);
-            p.set(25, Icon.of("minecraft:lime_concrete", "More salvos").color("green").lore("+1 salvo").lore("Shift-click: +5 salvos"),
-                    c -> witherShots = clampInt(curS + (c.shift() ? 5 : 1), 1, 100));
         } else if (MenuWeapons.needsVictims(weapon)) {
             Icon v = Icon.of("minecraft:player_head", "Choose victims").color("gold");
             if (!victims.isEmpty()) v.head(victims.keySet().iterator().next());
@@ -431,19 +400,6 @@ public final class MenuSession {
         return p;
     }
 
-    private static int clampInt(int n, int min, int max) {
-        return Math.max(min, Math.min(max, n));
-    }
-
-    private double systemWither(String key) {
-        Settings s = host.system(ArsenalSchemas.WITHER_CANNON);
-        return s == null ? (key.equals("radius") ? 57 : 10) : s.getDouble(key);
-    }
-
-    private static String fmt(double d) {
-        return d == Math.rint(d) ? String.valueOf((long) d) : String.valueOf(d);
-    }
-
     private static int clampSize(int n) {
         return Math.max(NukePattern.MIN_SIZE, Math.min(NukePattern.MAX_SIZE, n));
     }
@@ -468,12 +424,6 @@ public final class MenuSession {
         List<PlayerRef> vs = new ArrayList<>();
         victims.forEach((u, n) -> vs.add(new PlayerRef(u, n)));
         String ov = weapon != null && weapon.equals("nuke") && size != null ? "nuke.size=" + size : null;
-        if (weapon != null && weapon.equals("wither")) {
-            List<String> parts = new ArrayList<>();
-            if (witherRadius != null) parts.add("radius=" + witherRadius);
-            if (witherShots != null) parts.add("shots=" + witherShots);
-            ov = parts.isEmpty() ? null : String.join(" ", parts);
-        }
         return new GiveOrder(weapon, variant, amount, infinite, ov, vs, MenuWeapons.hasSpot(weapon == null ? "" : weapon) ? spot : null);
     }
 

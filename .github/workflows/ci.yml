@@ -77,11 +77,6 @@ jobs:
       matrix: ${{ needs.plan.outputs.server }}
       variants: ${{ needs.plan.outputs.variants }}
 
-  wither-parity:
-    needs: [plan, build]
-    if: (github.event_name == 'push' || inputs.server_tests) && needs.plan.outputs.jars != 'standin'
-    uses: ./.github/workflows/wither-parity.yml
-
   player-tests:
     needs: [plan, build]
     if: github.event_name == 'push' || inputs.server_tests

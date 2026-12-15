@@ -108,15 +108,18 @@ public final class SettingLabels {
 
         String w = "withercannon";
         put(w, "type", "Cannon pattern");
-        // Orbital Wither Cannon 1.0.8 keys (same names as its withercannon.json)
-        put(w, "shots", "Salvos (shots)", Unit.NONE, 1, "How many times the cannon fires.");
-        put(w, "skulls", "Skulls per salvo", Unit.NONE, 50, "At the default radius; other radii keep the density.");
-        put(w, "radius", "Landing radius", Unit.BLOCKS, 1, "Where the rim skulls land.");
-        put(w, "flightTicks", "Flight time", Unit.TICKS, 5, "Rim flight at the default radius (skull speed).");
-        put(w, "maxLiveSkulls", "Most skulls flying at once", Unit.NONE, 100, "All cannons together.");
-        put(w, "extraBlastPower", "Extra blast power", Unit.NONE, 0.5, "TNT is 4, 0 = off.");
-        put(w, "range", "Aim range", Unit.BLOCKS, 8, "Farthest block the rod can aim at.");
+        put(w, "shots", "Salvos", Unit.NONE, 1, null);
+        put(w, "skulls", "Skulls per salvo", Unit.NONE, 50, null);
+        put(w, "radius", "Landing radius", Unit.BLOCKS, 1, null);
+        put(w, "flightTicks", "Flight time", Unit.TICKS, 5, null);
+        put(w, "maxLiveSkulls", "Most skulls flying at once", Unit.NONE, 100, null);
+        put(w, "extraBlastPower", "Extra blast power", Unit.NONE, 0.5, null);
+        put(w, "aimRange", "Aim range", Unit.BLOCKS, 8, null);
         put(w, "delay", "Cannon delay", Unit.TICKS);
+        put(w, "density", "Skull density", Unit.TIMES, 0.1, null);
+        put(w, "interval", "Time between salvos", Unit.TICKS, 5, "0 = automatic.");
+        put(w, "range", "Range", Unit.BLOCKS, 1, "0 = same as the landing radius.");
+        put(w, "shots-amount", "Salvos (override)", Unit.NONE, 1, "0 = use Salvos.");
 
         put("boss", "type", "Boss");
         put("boss", "amount", "Bosses per strike", Unit.NONE, 5, null);
