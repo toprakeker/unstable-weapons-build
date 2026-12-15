@@ -30,8 +30,7 @@ public final class Settings {
     }
 
     public Object get(String path) {
-        key(path);
-        return values.get(path);
+        return values.get(key(path).path());
     }
 
     public int getInt(String path) {
@@ -64,7 +63,7 @@ public final class Settings {
         SettingKey k = schema.get(path);
         if (k == null) return "Unknown setting '" + path + "'";
         try {
-            values.put(path, k.parse(raw));
+            values.put(k.path(), k.parse(raw));
             return null;
         } catch (IllegalArgumentException e) {
             return e.getMessage();
@@ -83,7 +82,8 @@ public final class Settings {
     }
 
     public void reset(String path) {
-        values.put(path, key(path).defaultValue());
+        SettingKey k = key(path);
+        values.put(k.path(), k.defaultValue());
     }
 
     /** Snapshot for persistence: path -> Boolean / Integer / Double / String, in declaration order. */
