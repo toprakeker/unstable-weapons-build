@@ -127,6 +127,7 @@ public final class UnstableRodMode implements RodMode {
         if (armed != null) {
             event.setCancelled(true); // never reel / cast the vanilla way for an armed rod
             fire(armed, player, u.stack(), u.hand());
+            RodHandler.firedIfKept(player, u.hand(), rodId);
             return;
         }
         if (cast) {

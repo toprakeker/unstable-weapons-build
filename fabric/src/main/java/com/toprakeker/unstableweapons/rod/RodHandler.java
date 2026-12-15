@@ -23,7 +23,17 @@ import net.minecraft.util.Hand;
  */
 public final class RodHandler {
 
-    private final RodUseGate gate = new RodUseGate();
+    /** Click semantics of rods (as Tovek Orbital Strike: no gate), plus the held-button guard of rods that survive a shot. */
+    private static final RodUseGate GATE = new RodUseGate();
+
+    /**
+     * Called by the rod modes when a use fired the rod's weapon (or, vanilla CAST mode, reeled a scheduled shot) and
+     * the rod is still in the hand (infinite / uses left): the rest of that held press must not cast it again.
+     */
+    static void firedIfKept(ServerPlayerEntity player, Hand hand, String rodId) {
+        ItemStack now = player.getStackInHand(hand);
+        if (now.isOf(Items.FISHING_ROD) && rodId.equals(ItemData.uuid(ItemData.read(now)))) GATE.fired(rodId);
+    }
 
     public ActionResult onUse(ServerPlayerEntity player, ServerWorld world, Hand hand) {
         ItemStack stack = player.getStackInHand(hand);
@@ -37,10 +47,11 @@ public final class RodHandler {
         if (uuid == null) return ActionResult.PASS;
         WeaponInfo info = weapon.info();
         if (info.item() == WeaponInfo.ItemBase.FISHING_ROD && stack.isOf(Items.FISHING_ROD)) {
-            // one click = one rod action: the repeats of a held use button (every 4 ticks) are swallowed, told
-            // apart by when the use packet arrived (UseArrival; unknown for fake players)
+            // every use goes to the rod mode like in TOS (fast double click = cast + fire); only a rod that just
+            // fired and stayed (infinite / uses left) ignores the rest of a held press, told apart by when the use
+            // packet arrived (UseArrival; unknown for fake players). See RodUseGate.
             var server = world.getServer();
-            if (!gate.accept(uuid, server.getTicks(), UseArrival.nowMs(), UseArrival.take(),
+            if (!GATE.accept(uuid, server.getTicks(), UseArrival.nowMs(), UseArrival.take(),
                     1000.0 / Math.max(0.1, server.getTickManager().getTickRate()))) {
                 return ActionResult.FAIL;
             }

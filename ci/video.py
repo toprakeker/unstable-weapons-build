@@ -178,6 +178,41 @@ def frame_stats(mp4: Path, t: float) -> tuple[float, float]:
     return mean, math.sqrt(sum((b - mean) ** 2 for b in raw) / n)
 
 
+def video_checks(srv, v: dict) -> list[str]:
+    """`video_checks` of a variant, run on the still running server after the driver finished: `expect` = `execute
+    if ...` tests polled until `min` (default 1) within `within_s`, `expect_log` = regex over the whole server log
+    (`count`: exactly that many lines). Player state must be stored by the scenario itself (the client has left):
+    e.g. a `cmd` step `execute store success score #x obj unless items entity @s container.* minecraft:fishing_rod`."""
+    vc = v.get("video_checks") or {}
+    errs: list[str] = []
+    for e in vc.get("expect", []):
+        q = mc.fill(e["run"], TARGET)
+        need, best = e.get("min", 1), 0
+        end = time.time() + e.get("within_s", 10)
+        while True:
+            try:
+                best = max(best, srv.query(q))
+            except TimeoutError:
+                pass
+            if best >= need or time.time() > end:
+                break
+            time.sleep(1)
+        print(f"[check] {'PASS' if best >= need else 'FAIL'} {q} -> {best} (need {need})", flush=True)
+        if best < need:
+            errs.append(f"check failed: {q} -> {best} (need {need})")
+    for e in vc.get("expect_log", []):
+        pat = mc.fill(e["log"], TARGET)
+        time.sleep(float(e.get("within_s", 0)))
+        with srv.lock:
+            hits = [ln for ln in srv.lines if re.search(pat, ln)]
+        ok = len(hits) == int(e["count"]) if "count" in e else bool(hits)
+        print(f"[check] {'PASS' if ok else 'FAIL'} log /{pat}/ x{len(hits)}"
+              + (f" (need exactly {e['count']})" if "count" in e else ""), flush=True)
+        if not ok:
+            errs.append(f"log check failed: /{pat}/ x{len(hits)}")
+    return errs
+
+
 def main() -> int:
     global DISPLAY
     ap = argparse.ArgumentParser()
@@ -212,6 +247,7 @@ def main() -> int:
     reason = ""
     raw = work / "raw.mkv"
     segments: list[Path] = []
+    check_errors: list[str] = []
     try:
         # server
         sdir = work / "server"
@@ -321,6 +357,7 @@ def main() -> int:
                 procs["client"].wait(60)
             except subprocess.TimeoutExpired:
                 pass
+            check_errors = video_checks(srv, v)
     finally:
         for name in ("ffmpeg", "client", "xvfb"):
             p = procs.get(name)
@@ -342,7 +379,7 @@ def main() -> int:
         if cl.exists():
             shutil.copy(cl, out / "client-latest.log")
 
-    errors = []
+    errors = list(check_errors)
     if not ok:
         errors.append(f"driver did not finish: {reason}")
     mp4 = out / f"video-{a.id}.mp4"

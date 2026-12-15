@@ -124,6 +124,7 @@ public final class UnstableRodMode implements RodMode {
         if (armed == null) armed = fromItem(u, player);
         if (armed != null) {
             fire(armed, player, u.stack(), u.hand());
+            RodHandler.firedIfKept(player, u.hand(), rodId);
             return ActionResult.SUCCESS;
         }
         return cast(u, player);

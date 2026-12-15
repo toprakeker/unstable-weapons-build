@@ -30,7 +30,20 @@ public final class RodHandler implements Listener {
     private static final java.util.Set<PlayerFishEvent.State> CLICK_STATES = java.util.EnumSet.of(
             PlayerFishEvent.State.FISHING, PlayerFishEvent.State.REEL_IN, PlayerFishEvent.State.IN_GROUND,
             PlayerFishEvent.State.CAUGHT_ENTITY, PlayerFishEvent.State.CAUGHT_FISH, PlayerFishEvent.State.FAILED_ATTEMPT);
-    private final RodUseGate gate = new RodUseGate();
+    /** Click semantics of rods (as Tovek Orbital Strike: no gate), plus the held-button guard of rods that survive a shot. */
+    private static final RodUseGate GATE = new RodUseGate();
+
+    /**
+     * Called by the rod modes when a use fired the rod's weapon (or, vanilla CAST mode, reeled a scheduled shot) and
+     * the rod is still in the hand (infinite / uses left): the rest of that held press must not cast it again.
+     */
+    static void firedIfKept(Player player, EquipmentSlot hand, String rodId) {
+        ItemStack now = player.getInventory().getItem(hand);
+        if (now != null && now.getType() == Material.FISHING_ROD
+                && rodId.equals(ItemData.read(now).getString(ArsenalIds.ITEM_UUID))) {
+            GATE.fired(rodId);
+        }
+    }
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onFish(PlayerFishEvent event) {
@@ -56,9 +69,10 @@ public final class RodHandler implements Listener {
         ItemData.Snapshot data = ItemData.read(stack);
         String uuid = data.getString(ArsenalIds.ITEM_UUID);
         if (uuid == null) return;
-        // one click = one rod action: the repeats of a held use button (every 4 ticks) are swallowed. Only the
-        // states a click causes count (not a fish biting or the bobber hitting something on its own).
-        if (CLICK_STATES.contains(event.getState()) && !gate.accept(uuid, Bukkit.getCurrentTick(),
+        // every click goes to the rod mode like in TOS (fast double click = cast + fire); only a rod that just fired
+        // and stayed (infinite / uses left) ignores the rest of a held press (no arrival time on Paper: handling
+        // time, see RodUseGate). Only the states a click causes count (not a fish biting, the bobber hitting something).
+        if (CLICK_STATES.contains(event.getState()) && !GATE.accept(uuid, Bukkit.getCurrentTick(),
                 System.nanoTime() / 1_000_000L, 1000.0 / Math.max(0.1, Bukkit.getServerTickManager().getTickRate()))) {
             event.setCancelled(true);
             return;

@@ -9,7 +9,10 @@ Tests (each prints PASS/FAIL):
   persist   rods with 2 uses armed at 3 spots; death (keep_inventory) -> fire one; logout/login -> fire one;
             full server restart -> fire the last; the 2-use rod breaks on its second shot
   infinite  give ... true: never breaks
-  hold      the use button held for 3 s (a use every 0.2 s) is one action: one cast, or one strike
+  hold      the use button held for 3 s (a use every 0.2 s) = cast + one strike like TOS (single-use rod gone;
+            an infinite rod does not cast again while held)
+  double    two clicks 100 ms apart (wither REEL rod, stab CAST rod; unstable + vanilla mode): one strike each, rod
+            used up, no bobber left (Tovek Orbital Strike / Wither Cannon click semantics)
   aim       cast looking at a block 110 away, reel looking away: the strike lands on the looked-at block
   vanilla   /oconfig rod vanilla: fires at the crosshair, one bobber per player
   weapons   nuke, wither, wolf, stasis, boss, thorns, mafia rods each fire at their own bobber (if registered)
@@ -297,13 +300,11 @@ def t_infinite(c):
 
 
 def t_hold(c):
-    """A held use button (a use every 0.2 s, as the vanilla client sends it) is ONE rod action."""
+    """A held use button (a use every 0.2 s, as the vanilla client sends it) behaves like Tovek Orbital Strike:
+    the cast, then the first repeat reels and fires; a rod that is still there after its shot (infinite) does not
+    cast again while the button stays down."""
     r = c.r
     prep(c)
-    c.s.send(f"orbital give {P} stab 1 true")
-    time.sleep(1)
-    c.slot(P, 0)
-    c.look(P, -11.5, STAND + 4, -13.5)
     fired = r"fired stab at .* by " + P + r" \(ROD\)"
 
     def hold(uses=15):
@@ -313,12 +314,26 @@ def t_hold(c):
         time.sleep(1.5)
         return sum(1 for line in c.s.log_since(m) if re.search(fired, line))
 
-    n = hold()
-    r.check("hold: 3 s of a held button on an unarmed infinite rod casts once and never fires", n == 0, f"strikes={n}")
-    r.check("hold: the rod is armed (one bobber out)", c.rods_count() == 1, f"armed={c.rods_count()}")
+    c.s.send(f"orbital give {P} stab 1 stab.depth=4")
     time.sleep(1)
+    c.slot(P, 0)
+    c.look(P, 10.5, GROUND + 0.99, -13.5)
     n = hold()
-    r.check("hold: 3 s of a held button on the armed rod fires exactly one strike", n == 1, f"strikes={n}")
+    r.check("hold: 3 s held on a single-use rod = cast + one strike (TOS)", n == 1, f"strikes={n}")
+    r.check("hold: the single-use rod is gone", not c.holds(P, 0))
+    r.check("hold: no rod left armed", c.rods_count() == 0, f"armed={c.rods_count()}")
+    c.s.send(f"orbital give {P} stab 1 true")
+    time.sleep(1)
+    c.slot(P, 0)
+    c.look(P, -11.5, STAND + 4, -13.5)
+    n = hold()
+    r.check("hold: 3 s held on an unarmed infinite rod = cast + one strike, no loop", n == 1, f"strikes={n}")
+    r.check("hold: and no second cast (nothing armed)", c.rods_count() == 0, f"armed={c.rods_count()}")
+    time.sleep(1)
+    c.use(P, 1.0)  # one click: cast
+    r.check("hold: one click casts the infinite rod", c.rods_count() == 1, f"armed={c.rods_count()}")
+    n = hold()
+    r.check("hold: 3 s held on the armed rod fires exactly one strike", n == 1, f"strikes={n}")
     r.check("hold: and does not cast again", c.rods_count() == 0, f"armed={c.rods_count()}")
     time.sleep(1)
     m = c.s.mark()
@@ -326,6 +341,46 @@ def t_hold(c):
     c.use(P, 0.3)  # ... and fire
     r.check("hold: two separate clicks cast and fire", c.fired(m, "stab") is not None)
     r.check("hold: the infinite rod is still there", c.holds(P, 0))
+
+
+def t_double(c):
+    """A fast double click (two uses 100 ms apart, both real packets) casts and fires like Tovek Orbital Strike /
+    Wither Cannon: exactly one strike, the single-use rod is gone, no bobber is left. CAST rod (stab) and REEL rod
+    (wither cannon), in the unstable (default) and vanilla rod modes."""
+    r, s = c.r, c.s
+    prep(c)
+    spots = {"unstable": [(34, -30), (-32, 30)], "vanilla": [(34, 30), (-32, -30)]}  # away from the other tests
+    try:
+        for mode in ("unstable", "vanilla"):
+            s.send(f"oconfig rod {mode}")
+            for (wid, args), (x, z) in zip((("wither", "wither 1 shots=1 radius=12"), ("stab", "stab 1 stab.depth=4")),
+                                           spots[mode]):
+                s.send(f"clear {P}")
+                time.sleep(0.6)
+                s.send(f"orbital give {P} {args}")
+                time.sleep(1)
+                c.slot(P, 0)
+                c.look(P, x + 0.5, GROUND + 0.99, z + 0.5)
+                m, bm = s.mark(), c.b.mark()
+                c.b.send(op="hold", name=P, n=2, every=100)  # two clicks 100 ms apart
+                c.b.wait(lambda e: e.get("ev") == "held" and e.get("name") == P, 5, bm)
+                time.sleep(3)  # vanilla mode: a CAST strike lands rod.delay (0.75 s) after the cast
+                pat = rf"fired {wid} at (-?\d+) (-?\d+) (-?\d+) in \S+ by {P} \(ROD\)"
+                hits = [ln for ln in s.log_since(m) if re.search(pat, ln)]
+                tag = f"double ({mode}, {wid})"
+                r.check(f"{tag}: exactly one strike", len(hits) == 1, f"strikes={len(hits)}")
+                if hits:
+                    g = re.search(pat, hits[0])
+                    r.check(f"{tag}: at the clicked block", abs(int(g.group(1)) - x) <= 1 and abs(int(g.group(3)) - z) <= 1,
+                            f"fired={g.groups()} want=({x}, {z})")
+                r.check(f"{tag}: the rod is used up",
+                        s.query(f"execute unless items entity {P} container.* minecraft:fishing_rod") > 0)
+                r.check(f"{tag}: no bobber left", s.query("execute unless entity @e[type=minecraft:fishing_bobber]") > 0)
+                r.check(f"{tag}: nothing armed", c.rods_count() == 0, f"armed={c.rods_count()}")
+                s.send("kill @e[type=minecraft:wither_skull]")
+                time.sleep(1)
+    finally:
+        s.send("oconfig rod unstable")
 
 
 def t_vanilla(c):
@@ -557,7 +612,7 @@ def main():
                  ("hold", lambda: t_hold(c)),
                  ("vanilla", lambda: t_vanilla(c)),
                  ("commands", lambda: t_commands(c)), ("weapons", lambda: t_weapons(c)),
-                 ("persist", lambda: t_persist(c, restart))]
+                 ("persist", lambda: t_persist(c, restart)), ("double", lambda: t_double(c))]
         for name, fn in tests:
             if only and name not in only:
                 continue

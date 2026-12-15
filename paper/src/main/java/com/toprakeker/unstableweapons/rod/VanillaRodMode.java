@@ -67,6 +67,7 @@ public final class VanillaRodMode implements RodMode {
             event.setCancelled(true);
             if (event.getHook() != null) event.getHook().remove();
             if (!infinite) destroy(u.player(), u.hand());
+            else RodHandler.firedIfKept(u.player(), u.hand(), u.itemUuid());
             return;
         }
         // !cast here: another rod's bobber is out (one bobber per player), this click reels it in the vanilla way;
@@ -111,6 +112,7 @@ public final class VanillaRodMode implements RodMode {
             destroy(u.player(), u.hand());
         }
         weapons.fire(u.weapon(), FireRequest.at(target, u.player(), settings, u.data(), FireRequest.Source.ROD));
+        if (infinite) RodHandler.firedIfKept(u.player(), u.hand(), u.itemUuid());
     }
 
     /** Breaks the item outright (creative too) with the vanilla break effect. */

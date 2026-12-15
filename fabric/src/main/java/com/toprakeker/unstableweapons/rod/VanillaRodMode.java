@@ -60,6 +60,7 @@ public final class VanillaRodMode implements RodMode {
             // reeling in after the cast: the rod breaks in every game mode, the strike still lands
             if (u.hook() != null) u.hook().discard();
             if (!infinite) destroy(player, u.hand(), u.stack());
+            else RodHandler.firedIfKept(player, u.hand(), u.itemUuid());
             return ActionResult.SUCCESS;
         }
         BlockPos target = Targeting.lookedAtBlock(player);
@@ -103,6 +104,7 @@ public final class VanillaRodMode implements RodMode {
         }
         weapons.fire(u.weapon(), new FireRequest(u.world(), target, FireRequest.topCentre(target), u.player(), settings,
                 u.data(), FireRequest.Source.ROD));
+        if (infinite) RodHandler.firedIfKept(u.player(), u.hand(), u.itemUuid());
         return ActionResult.SUCCESS;
     }
 
