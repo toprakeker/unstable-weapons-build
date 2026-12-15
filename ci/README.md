@@ -10,6 +10,8 @@ push private master -> tools/sync-build-mirror.sh -> mirror commit "sync <privat
    build         build.yml: fabric/ (+ common/ unit tests) and paper/ with Java 21, artifact `jars`
    server-tests  server-tests.yml: Fabric + Paper 1.21.11 servers, every weapon fired, asserts (ci/server_test.py)
    videos        videos.yml: one job per variant, real Fabric client, mp4 per variant (ci/video.py) + `video-index`
+   wither-parity wither-parity.yml: released Orbital Wither Cannon 1.0.8 jar vs our jar, same config + targets,
+                 Fabric + Paper (ci/wither_parity.py; table in the job summary, JSON in `wither-parity-<platform>`)
 ```
 
 ## Sync (every time you want CI)
