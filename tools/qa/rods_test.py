@@ -325,7 +325,9 @@ def t_hold(c):
     c.s.send(f"orbital give {P} stab 1 true")
     time.sleep(1)
     c.slot(P, 0)
-    c.look(P, -11.5, STAND + 4, -13.5)
+    # look at the ground: the strike comes 4 ticks after the cast, so without a looked-at block it would land where
+    # the bobber is 4 ticks into its flight, next to the player (a crater under the spawn breaks the later tests)
+    c.look(P, -11.5, GROUND + 0.99, -13.5)
     n = hold()
     r.check("hold: 3 s held on an unarmed infinite rod = cast + one strike, no loop", n == 1, f"strikes={n}")
     r.check("hold: and no second cast (nothing armed)", c.rods_count() == 0, f"armed={c.rods_count()}")
