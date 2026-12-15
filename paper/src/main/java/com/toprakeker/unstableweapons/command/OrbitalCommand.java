@@ -94,7 +94,10 @@ public final class OrbitalCommand {
         com.toprakeker.unstableweapons.menu.MenuCommands.register(root); // menu, give <targets> menu (chest GUI)
         root.then(settings());
         WeaponCommands.register(root); // magazine, debug fire, wolf summon/kill, thorns, nullTotem
-        root.then(wither());
+        root.then(Commands.literal("wither").requires(OrbitalCommand::admin).then(Commands.literal("stop").executes(c -> {
+            int n = ((WitherCannonWeapon) mod().weapons().get("wither")).stopAll();
+            return Msg.ok(c.getSource().getSender(), "Stopped " + n + " wither cannon strike(s)");
+        })));
         root.then(Commands.literal("reload").requires(OrbitalCommand::admin).executes(c -> {
             mod().configFile().load();
             return Msg.ok(c.getSource().getSender(), "config.yml reloaded");
@@ -142,90 +145,6 @@ public final class OrbitalCommand {
         BlockPosition pos = c.getArgument("pos", BlockPositionResolver.class).resolve(c.getSource());
         World world = c.getSource().getLocation().getWorld();
         return strike(c, world.getBlockAt(pos.blockX(), pos.blockY(), pos.blockZ()), variant);
-    }
-
-    // ---------------------------------------------------------------- wither (Orbital Wither Cannon 1.0.8 commands)
-
-    /**
-     * {@code /orbital wither give [targets] [amount] [radius] [shots] | fire <x y z> [radius] [shots] | reload | stop}:
-     * the /withercannon commands of Orbital Wither Cannon 1.0.8 with the same arguments (0 = the server setting).
-     */
-    private static LiteralArgumentBuilder<CommandSourceStack> wither() {
-        return Commands.literal("wither").requires(OrbitalCommand::admin)
-                .then(Commands.literal("give")
-                        .executes(c -> c.getSource().getExecutor() instanceof Player p
-                                ? witherGive(c, List.of(p), 1, 0, 0)
-                                : Msg.fail(c.getSource().getSender(), "Give a player name from the console."))
-                        .then(Commands.argument("targets", ArgumentTypes.players())
-                                .executes(c -> witherGive(c, players(c), 1, 0, 0))
-                                .then(Commands.argument("amount", IntegerArgumentType.integer(1, 64))
-                                        .executes(c -> witherGive(c, players(c), IntegerArgumentType.getInteger(c, "amount"), 0, 0))
-                                        .then(Commands.argument("radius", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0, 200))
-                                                .executes(c -> witherGive(c, players(c), IntegerArgumentType.getInteger(c, "amount"),
-                                                        com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c, "radius"), 0))
-                                                .then(Commands.argument("shots", IntegerArgumentType.integer(0, 100))
-                                                        .executes(c -> witherGive(c, players(c), IntegerArgumentType.getInteger(c, "amount"),
-                                                                com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c, "radius"),
-                                                                IntegerArgumentType.getInteger(c, "shots"))))))))
-                .then(Commands.literal("fire")
-                        .then(Commands.argument("pos", ArgumentTypes.finePosition())
-                                .executes(c -> witherFire(c, 0, 0))
-                                .then(Commands.argument("radius", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0, 200))
-                                        .executes(c -> witherFire(c, com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c, "radius"), 0))
-                                        .then(Commands.argument("shots", IntegerArgumentType.integer(0, 100))
-                                                .executes(c -> witherFire(c, com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c, "radius"),
-                                                        IntegerArgumentType.getInteger(c, "shots")))))))
-                .then(Commands.literal("reload").executes(c -> {
-                    mod().configFile().load();
-                    return Msg.ok(c.getSource().getSender(), "config.yml reloaded");
-                }))
-                .then(Commands.literal("stop").executes(c -> {
-                    int n = ((WitherCannonWeapon) mod().weapons().get("wither")).stopAll();
-                    return Msg.ok(c.getSource().getSender(), "Stopped " + n + " wither cannon strike(s)");
-                }));
-    }
-
-    private static List<Player> players(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        return c.getArgument("targets", PlayerSelectorArgumentResolver.class).resolve(c.getSource());
-    }
-
-    /** radius=R shots=S overrides as Wither Cannon 1.0.8 stored them on the rod: 0 = the server value, 4-200. */
-    static String witherOverrides(double radius, int shots) {
-        Settings sys = mod().config().system(ArsenalSchemas.WITHER_CANNON);
-        double r = radius <= 0 ? sys.getDouble("radius") : Math.max(4, Math.min(200, radius));
-        int s = shots <= 0 ? sys.getInt("shots") : Math.max(1, Math.min(100, shots));
-        return "radius=" + r + " shots=" + s;
-    }
-
-    private static int witherGive(CommandContext<CommandSourceStack> c, List<Player> targets, int amount, double radius,
-                                  int shots) {
-        var sender = c.getSource().getSender();
-        Weapon w = mod().weapons().get("wither");
-        GiveService.Result r = GiveService.give(new java.util.ArrayList<>(targets), sender instanceof Player p ? p : null, w,
-                null, amount, false, witherOverrides(radius, shots), null);
-        return r.ok() ? Msg.ok(sender, r.message()) : Msg.fail(sender, r.message());
-    }
-
-    private static int witherFire(CommandContext<CommandSourceStack> c, double radius, int shots) throws CommandSyntaxException {
-        var sender = c.getSource().getSender();
-        io.papermc.paper.math.FinePosition pos = c.getArgument("pos",
-                io.papermc.paper.command.brigadier.argument.resolvers.FinePositionResolver.class).resolve(c.getSource());
-        World world = c.getSource().getLocation().getWorld();
-        Weapon w = mod().weapons().get("wither");
-        Map<String, String> parsed = new LinkedHashMap<>();
-        String err = parseOverrides(w, witherOverrides(radius, shots), parsed);
-        if (err != null) return Msg.fail(sender, err);
-        ItemData.Snapshot data = new ItemData.Snapshot();
-        Map<String, Object> ov = new LinkedHashMap<>();
-        parsed.forEach((k, v) -> ov.put(k.toLowerCase(Locale.ROOT), v));
-        data.put(ArsenalIds.ITEM_OVERRIDES, ov);
-        var weapons = mod().weapons();
-        // the exact point, like /withercannon fire <x> <y> <z> (not snapped to a block's top face)
-        org.bukkit.util.Vector point = new org.bukkit.util.Vector(pos.x(), pos.y(), pos.z());
-        FireResult r = weapons.fire(w, new FireRequest(world, pos.blockX(), pos.blockY(), pos.blockZ(), point,
-                c.getSource().getExecutor(), weapons.settingsFor(w, data), data, FireRequest.Source.COMMAND));
-        if (!r.fired()) return Msg.fail(sender, r.message());
-        return Msg.ok(sender, "wither cannon fired at " + point + " (" + r.message() + ")");
     }
 
     private static int strike(CommandContext<CommandSourceStack> c, Block target, String variantWord) {

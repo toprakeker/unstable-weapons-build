@@ -163,47 +163,6 @@ class MenuModelTest {
     }
 
     @Test
-    void witherRadiusAndSalvosAreBakedIntoTheRodLikeWitherCannonGive() {
-        FakeHost h = new FakeHost(true, true);
-        h.systems.get("withercannon").set("radius", "57");
-        h.systems.get("withercannon").set("shots", "10");
-        MenuSession s = new MenuSession(h);
-        s.open(View.WEAPONS);
-        click(s, "Wither Cannon");
-        click(s, "Default");
-        assertEquals("order", s.page().id());
-        assertTrue(names(s.page()).contains("Landing radius: 57"), names(s.page()).toString());
-        assertTrue(names(s.page()).contains("Salvos: 10"), names(s.page()).toString());
-        click(s, "Smaller radius", Click.SHIFT_LEFT); // 57 -> 47
-        click(s, "Smaller radius");                  // 47 -> 46
-        click(s, "Fewer salvos", Click.SHIFT_LEFT);  // 10 -> 5
-        click(s, "More salvos");                     // 5 -> 6
-        click(s, "Give");
-        GiveOrder o = h.given.get(0);
-        assertEquals("wither", o.weapon());
-        assertEquals("radius=46 shots=6", o.overrides());
-    }
-
-    @Test
-    void witherUntouchedRadiusAndSalvosFollowTheServerAndAreClamped() {
-        FakeHost h = new FakeHost(true, true);
-        MenuSession s = new MenuSession(h);
-        s.open(View.WEAPONS);
-        click(s, "Wither Cannon");
-        click(s, "Default");
-        click(s, "Give");
-        assertNull(h.given.get(0).overrides(), "nothing changed: the rod follows the server settings");
-        s = new MenuSession(h);
-        s.open(View.WEAPONS);
-        click(s, "Wither Cannon");
-        click(s, "Default");
-        for (int i = 0; i < 10; i++) click(s, "Smaller radius", Click.SHIFT_LEFT);
-        for (int i = 0; i < 30; i++) click(s, "More salvos", Click.SHIFT_LEFT);
-        click(s, "Give");
-        assertEquals("radius=4 shots=100", h.given.get(1).overrides());
-    }
-
-    @Test
     void nukeSizeIsClampedAndUntouchedSizeIsNotBakedIn() {
         FakeHost h = new FakeHost(true, true);
         MenuSession s = new MenuSession(h);

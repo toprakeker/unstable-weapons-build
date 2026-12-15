@@ -25,7 +25,7 @@ class WeaponSystemsTest {
         assertEquals(19, cfg.system("mafia").getInt("depth"));
         assertEquals(200, cfg.system("mafia").getInt("windCharges"));
         assertEquals(20, cfg.system("magazine").getInt("interval"));
-        assertEquals(400.0, cfg.system("withercannon").getDouble("range"));
+        assertEquals(1.0, cfg.system("withercannon").getDouble("density"));
         assertEquals(0.0, cfg.system("railgun").getDouble("accuracy"));
         assertTrue(cfg.global().getBool("totemStasis"));
         for (String sys : ArsenalSchemas.SYSTEMS.keySet()) assertNotNull(cfg.system(sys).schema().get("durability"), sys);
@@ -57,6 +57,17 @@ class WeaponSystemsTest {
         assertNotNull(boss.set("type", "ender_dragon"));
         assertEquals("minecraft:wither", BossTypes.entityId("wither"));
         assertArrayEquals(new double[] {10.5, 67.0, -4.5}, BossTypes.spawnPoint(10, 66, -5));
+    }
+
+    @Test
+    void witherAliases() {
+        assertEquals(10, WeaponSystems.witherShots(10, 0));
+        assertEquals(3, WeaponSystems.witherShots(10, 3));
+        assertEquals(57.0, WeaponSystems.witherRadius(57, 0));
+        assertEquals(50.0, WeaponSystems.witherRadius(57, 50));
+        assertEquals(1500, WeaponSystems.witherSkulls(1500, 1.0));
+        assertEquals(750, WeaponSystems.witherSkulls(1500, 0.5));
+        assertEquals(2500, WeaponSystems.witherSkulls(1500, 10));
     }
 
     @Test

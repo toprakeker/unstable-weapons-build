@@ -52,16 +52,12 @@ public final class ConfigFile {
                     }
                     tree.put("systems", systems);
                 }
-                if (y.isList("migrations")) tree.put("migrations", y.getStringList("migrations"));
                 List<String> warnings = config.fromTree(tree);
                 for (String w : warnings) plugin.getLogger().warning("config.yml: " + w);
             } catch (Exception e) {
                 plugin.getLogger().warning("config.yml unreadable, using defaults: " + e);
             }
         }
-        // once per server: the values of an Orbital Wither Cannon plugins/WitherCannon/config.yml (keys still at default)
-        com.toprakeker.unstableweapons.weapon.wither.WitherCannon.migrate(config, plugin.getDataFolder().getParentFile(),
-                plugin.getLogger());
         save();
     }
 
@@ -77,7 +73,6 @@ public final class ConfigFile {
             ConfigurationSection sys = s.createSection(id);
             settings.toMap().forEach(sys::set);
         });
-        if (!config.migrations().isEmpty()) y.set("migrations", List.copyOf(config.migrations()));
         try {
             plugin.getDataFolder().mkdirs();
             y.save(file);

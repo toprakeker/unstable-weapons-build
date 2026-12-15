@@ -48,9 +48,14 @@ public final class WeaponSystems {
                 "potion effects of summoned wolves (wolf effects list|add|remove)", WolfEffects::validate));
         addIfAbsent(ArsenalSchemas.RAILGUN, SettingKey.decimal("accuracy", 0.0, 0, 50,
                 "random shift of the barrage centre away from the crosshair (0 = centre)"));
-        // withercannon: no extra keys. Its settings are exactly Orbital Wither Cannon 1.0.8's (ArsenalSchemas); the
-        // Orbital+ style density / interval / range / shots-amount keys of 0.1.0 are folded into them on load
-        // (common/wither/WitherCannonMigration).
+        addIfAbsent(ArsenalSchemas.WITHER_CANNON, SettingKey.decimal("density", 1.0, 0.01, 10,
+                "multiplies the skulls per salvo"));
+        addIfAbsent(ArsenalSchemas.WITHER_CANNON, SettingKey.integer("interval", 0, 0, 72_000,
+                "ticks between salvos, 0 = automatic (next salvo just before the previous lands)"));
+        addIfAbsent(ArsenalSchemas.WITHER_CANNON, SettingKey.decimal("range", 0, 0, 200,
+                "landing radius in blocks, 0 = use radius"));
+        addIfAbsent(ArsenalSchemas.WITHER_CANNON, SettingKey.integer("shots-amount", 0, 0, 100,
+                "salvos per strike, 0 = use shots"));
         for (String sys : ArsenalSchemas.SYSTEMS.keySet()) {
             // strictly single use by default, like the other orbital plugins (durability=N / infinite per item)
             addIfAbsent(sys, SettingKey.integer("durability", 1, 1, 64, "uses before the rod breaks"));
@@ -64,5 +69,18 @@ public final class WeaponSystems {
     private static void addIfAbsent(String system, SettingKey key) {
         SettingsSchema s = ArsenalSchemas.SYSTEMS.get(system);
         if (s != null && s.get(key.path()) == null) s.add(key);
+    }
+
+    /** Wither cannon values with the Orbital+ style aliases applied (0 = keep the classic key). */
+    public static int witherShots(int shots, int shotsAmount) {
+        return shotsAmount > 0 ? shotsAmount : shots;
+    }
+
+    public static double witherRadius(double radius, double range) {
+        return range > 0 ? range : radius;
+    }
+
+    public static int witherSkulls(int skulls, double density) {
+        return (int) Math.max(1, Math.min(2500, Math.round(skulls * density)));
     }
 }

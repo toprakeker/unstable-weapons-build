@@ -45,8 +45,6 @@ public final class ConfigFile {
                 UnstableWeapons.LOG.warn("{} unreadable, using defaults: {}", path.getFileName(), e.toString());
             }
         }
-        // once per server: the values of an Orbital Wither Cannon config/withercannon.json (keys still at default)
-        com.toprakeker.unstableweapons.weapon.wither.WitherCannon.migrate(config);
         save();
     }
 
