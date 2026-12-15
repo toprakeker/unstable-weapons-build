@@ -10,15 +10,15 @@ import java.lang.reflect.Field;
  * The API cannot set the push length (setDirection normalizes / setAcceleration resets motion), so the
  * entity's power fields are written by reflection.
  */
-public final class SkullPush {
+final class SkullPush {
 
     /** Which path worked, for the log. */
-    public static String mode = "unknown";
+    static String mode = "unknown";
 
     private SkullPush() {
     }
 
-    public static void apply(Fireball f, Vector dir, double push) {
+    static void apply(Fireball f, Vector dir, double push) {
         Object handle = handle(f);
         // 1.21.2+: one scalar, applied along the current movement
         if (handle != null && setDouble(handle, "accelerationPower", push)) {

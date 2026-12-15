@@ -91,17 +91,25 @@ public final class ArsenalSchemas {
                 .add(SettingKey.decimal("precision", 1.0, 0, 50, "scatter radius of the arrows (0 = all on the crosshair)")));
         system(new SettingsSchema(STASIS)
                 .add(SettingKey.integer("delay", 0, 0, 72_000, "ticks before the teleport")));
+        // Orbital Wither Cannon 1.0.8 config (withercannon.json / config.yml): the same 7 keys, names, defaults,
+        // limits and meaning (WitherCannon README "Config"); type / delay / durability are Unstable Weapons extras.
+        // skulls: 1-2500 here as in WC Paper; the Fabric build clamps it to 1500 like WC Fabric (CannonConfig.clamp).
         system(new SettingsSchema(WITHER_CANNON)
                 .add(SettingKey.choice("type", "default", Patterns.WITHERS::ids,
-                        "default = even deterministic bowl + extra blast; scatter = random azimuths, vanilla blasts"))
-                .add(SettingKey.integer("shots", 10, 1, 100, "salvos per strike"))
-                .add(SettingKey.integer("skulls", 1500, 1, 2500, "skulls per salvo at the default radius"))
-                .add(SettingKey.decimal("radius", 57, 4, 200, "rim landing radius (blocks)"))
-                .add(SettingKey.integer("flightTicks", 100, 5, 400, "ticks for the rim to land at the default radius"))
-                .add(SettingKey.integer("maxLiveSkulls", 4000, 0, 50_000, "most cannon skulls flying at once, server wide"))
-                .add(SettingKey.decimal("extraBlastPower", 2.0, 0, 20, "extra explosion per skull (default type only)"))
-                .add(SettingKey.decimal("aimRange", 400, 8, 1024, "max aim distance of the rod"))
-                .add(SettingKey.integer("delay", 0, 0, 72_000, "ticks before the first salvo")));
+                        "default = Wither Cannon 1.0.8 (even bowl + extra blast); scatter = random azimuths, vanilla blasts"))
+                .add(SettingKey.integer("shots", 10, 1, 100, "salvos per rod"))
+                .add(SettingKey.integer("skulls", 1500, 1, 2500,
+                        "skulls per salvo at the default radius; other radii scale this to keep the same density"))
+                .add(SettingKey.decimal("radius", 57, 4, 200, "default rim landing radius (blocks)"))
+                .add(SettingKey.integer("flightTicks", 100, 5, 400,
+                        "ticks for the rim to land at the default radius (sets the skull speed for every radius)"))
+                .add(SettingKey.integer("maxLiveSkulls", 4000, 0, 50_000,
+                        "most cannon skulls flying at once (all cannons); over it salvos spawn fewer skulls"))
+                .add(SettingKey.decimal("extraBlastPower", 2.0, 0, 20,
+                        "extra explosion where each skull explodes, on top of its own blast (TNT is 4, 0 = off)"))
+                .add(SettingKey.decimal("range", 400, 8, 1024, "max aim distance (blocks)"))
+                .add(SettingKey.integer("delay", 0, 0, 72_000, "ticks before the first salvo"))
+                .alias("aimRange", "range")); // name of `range` up to 0.1.0 (rod code still asks for aimRange)
         // patterns agent: osc explosion power / damage, stab TNT budget
         com.toprakeker.unstableweapons.common.pattern.OscPatternSettings.register();
         // weapons agent: boss, thorns, nullTotem, mafia, magazine + extra keys (keep last: it fills in durability)
