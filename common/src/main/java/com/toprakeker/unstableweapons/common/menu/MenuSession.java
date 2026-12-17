@@ -12,6 +12,7 @@ import com.toprakeker.unstableweapons.common.rod.WeaponVariants;
 import com.toprakeker.unstableweapons.common.settings.SettingKey;
 import com.toprakeker.unstableweapons.common.settings.Settings;
 import com.toprakeker.unstableweapons.common.settings.SettingsSchema;
+import com.toprakeker.unstableweapons.common.weapon.Category;
 import com.toprakeker.unstableweapons.common.weapon.MagazineEntry;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -24,11 +25,11 @@ import java.util.Set;
  * One player's open menu: which page is shown and what the player picked so far. Builds {@link Page}s (one layout
  * definition for Fabric and Paper) and runs clicks against the {@link MenuHost}.
  * <pre>
- * Main menu ── Get weapons ── variant (nuke, stab, wither, boss) ── amount / size / infinite ── Give
+ * Main menu ── Get weapons / Get tools ── variant (nuke, stab, wither, boss) ── amount / size / infinite ── Give
  *          │                                                      └─ victims (thorns, null totem), spot (stasis)
  *          ├── My rods (fire / disarm / disarm all)
  *          ├── Magazine (fire all / in sequence / clear)
- *          ├── Weapon settings ── one page per weapon system, generated from ArsenalSchemas.SYSTEMS
+ *          ├── Weapon settings / Tool settings ── one page per system (Category.ofSystem), from ArsenalSchemas.SYSTEMS
  *          ├── Server options (ops) ── ArsenalSchemas.GLOBAL + osc multi-dimensional ── Immortal players
  *          └── Help
  * </pre>
@@ -38,7 +39,7 @@ import java.util.Set;
  */
 public final class MenuSession {
 
-    public enum View { MAIN, WEAPONS, VARIANTS, ORDER, VICTIMS, SYSTEMS, KEYS, SERVER, IMMORTAL, RODS, MAGAZINE, HELP }
+    public enum View { MAIN, WEAPONS, TOOLS, VARIANTS, ORDER, VICTIMS, SYSTEMS, TOOL_SYSTEMS, KEYS, SERVER, IMMORTAL, RODS, MAGAZINE, HELP }
 
     public static final int[] AMOUNTS = {1, 5, 10, 16};
     /** Entries per page on list pages (5 rows; the 6th row holds the buttons). */
@@ -51,7 +52,7 @@ public final class MenuSession {
 
     /** The help page text (also printed by the tests). */
     public static final List<String> HELP_LINES = List.of(
-            "1. Get a rod from 'Get weapons'.",
+            "1. Get a rod from 'Get weapons' or 'Get tools'.",
             "2. Look at the target block.",
             "3. Right click: the rod is cast and armed.",
             "4. Right click again: it fires there.",
@@ -77,6 +78,8 @@ public final class MenuSession {
     private final Map<String, String> victims = new LinkedHashMap<>();
     private Spot spot = Spot.HERE;
     private String system;
+    /** The settings list a system page goes back to (weapon or tool settings). */
+    private View systemsView = View.SYSTEMS;
 
     public MenuSession(MenuHost host) {
         this.host = host;
@@ -149,14 +152,17 @@ public final class MenuSession {
         if (!allowed(view)) go(View.MAIN);
         if ((view == View.VARIANTS || view == View.ORDER || view == View.VICTIMS) && weapon == null) go(View.WEAPONS);
         if (view == View.KEYS && (system == null || host.system(system) == null)) go(View.SYSTEMS);
+        if (view == View.KEYS) systemsView = Category.ofSystem(system) == Category.TOOL ? View.TOOL_SYSTEMS : View.SYSTEMS;
         return switch (view) {
             case MAIN -> main();
-            case WEAPONS -> weapons();
+            case WEAPONS -> weapons(Category.WEAPON);
+            case TOOLS -> weapons(Category.TOOL);
             case VARIANTS -> variants();
             case ORDER -> order();
             case VICTIMS -> victims();
-            case SYSTEMS -> systems();
-            case KEYS -> keys("keys", SettingLabels.systemName(system) + " settings", systemEntries(), View.SYSTEMS);
+            case SYSTEMS -> systems(Category.WEAPON);
+            case TOOL_SYSTEMS -> systems(Category.TOOL);
+            case KEYS -> keys("keys", SettingLabels.systemName(system) + " settings", systemEntries(), systemsView);
             case SERVER -> keys("server", "Server options", serverEntries(), View.MAIN);
             case IMMORTAL -> immortal();
             case RODS -> rods();
@@ -202,7 +208,8 @@ public final class MenuSession {
             case 4 -> new int[] {1, 3, 5, 7};
             case 5 -> new int[] {0, 2, 4, 6, 8};
             case 6 -> new int[] {1, 2, 3, 5, 6, 7};
-            default -> new int[] {1, 2, 3, 4, 5, 6, 7};
+            case 7 -> new int[] {1, 2, 3, 4, 5, 6, 7};
+            default -> new int[] {0, 1, 2, 3, 5, 6, 7, 8};
         };
     }
 
@@ -226,7 +233,11 @@ public final class MenuSession {
         List<Entry> e = new ArrayList<>();
         if (host.canUse()) {
             e.add(new Entry(Icon.of("minecraft:fishing_rod", "Get weapons").color("gold")
-                    .lore("Pick a weapon, a variant and how many.").lore("Click to open", "yellow"), c -> go(View.WEAPONS)));
+                    .lore("Strikes that hurt or wreck the target:").lore("pick a weapon, a variant and how many.")
+                    .lore("Click to open", "yellow"), c -> go(View.WEAPONS)));
+            e.add(new Entry(Icon.of("minecraft:lead", "Get tools").color("gold")
+                    .lore("Teleports, hooks, totems, magazines:").lore("pick a tool and how many.")
+                    .lore("Click to open", "yellow"), c -> go(View.TOOLS)));
         }
         e.add(new Entry(Icon.of("minecraft:compass", "My rods").color("gold")
                 .lore("Your armed rods: fire or disarm them.").lore("Click to open", "yellow"), c -> go(View.RODS)));
@@ -235,6 +246,8 @@ public final class MenuSession {
                     .lore("Your queued strikes: fire or clear them.").lore("Click to open", "yellow"), c -> go(View.MAGAZINE)));
             e.add(new Entry(Icon.of("minecraft:comparator", "Weapon settings").color("gold")
                     .lore("Change how each weapon works.").lore("Click to open", "yellow"), c -> go(View.SYSTEMS)));
+            e.add(new Entry(Icon.of("minecraft:repeater", "Tool settings").color("gold")
+                    .lore("Change how each tool works.").lore("Click to open", "yellow"), c -> go(View.TOOL_SYSTEMS)));
         }
         if (host.isAdmin()) {
             e.add(new Entry(Icon.of("minecraft:command_block", "Server options").color("gold")
@@ -250,10 +263,11 @@ public final class MenuSession {
 
     // ------------------------------------------------------------------ get weapons
 
-    private Page weapons() {
-        List<String> ids = MenuWeapons.ordered(host.weaponIds());
+    /** Get weapons / Get tools: one icon per weapon (or tool) of that category. */
+    private Page weapons(Category cat) {
+        List<String> ids = MenuWeapons.ordered(host.weaponIds(), cat);
         int rows = gridRows(ids.size() + 0);
-        Page p = new Page("weapons", "Get weapons", rows);
+        Page p = new Page(cat.plural(), "Get " + cat.plural(), rows);
         List<Integer> slots = grid(rows);
         for (int i = 0; i < ids.size() && i < slots.size(); i++) {
             String id = ids.get(i);
@@ -270,6 +284,15 @@ public final class MenuSession {
                 c -> host.message(host.giveMenuItem()));
         closeButton(p, base + 8);
         return p;
+    }
+
+    /** The list page a weapon / tool was picked from. */
+    private static View listOf(String id) {
+        return Category.of(id) == Category.TOOL ? View.TOOLS : View.WEAPONS;
+    }
+
+    private static String listName(String id) {
+        return "the " + Category.of(id).noun() + " list";
     }
 
     private void pickWeapon(String id) {
@@ -306,7 +329,7 @@ public final class MenuSession {
             });
         }
         int base = (rows - 1) * 9;
-        back(p, base, View.WEAPONS, "the weapon list");
+        back(p, base, listOf(weapon), listName(weapon));
         closeButton(p, base + 8);
         return p;
     }
@@ -463,8 +486,8 @@ public final class MenuSession {
         if (!ready) give.lore("Pick at least one victim first!", "red");
         else give.wrap(MenuWeapons.howTo(weapon), "dark_gray").lore("Click to get it", "yellow");
         p.set(40, give, c -> give());
-        back(p, 36, WeaponVariants.ids(weapon).isEmpty() ? View.WEAPONS : View.VARIANTS,
-                WeaponVariants.ids(weapon).isEmpty() ? "the weapon list" : "the variants");
+        back(p, 36, WeaponVariants.ids(weapon).isEmpty() ? listOf(weapon) : View.VARIANTS,
+                WeaponVariants.ids(weapon).isEmpty() ? listName(weapon) : "the variants");
         closeButton(p, 44);
         return p;
     }
@@ -572,11 +595,13 @@ public final class MenuSession {
 
     // ------------------------------------------------------------------ settings
 
-    private Page systems() {
+    /** Weapon settings / Tool settings: the settings systems of that category. */
+    private Page systems(Category cat) {
         List<String> ids = new ArrayList<>(ArsenalSchemas.SYSTEMS.keySet());
-        ids.removeIf(id -> host.system(id) == null);
+        ids.removeIf(id -> host.system(id) == null || Category.ofSystem(id) != cat);
         int rows = gridRows(ids.size());
-        Page p = new Page("systems", "Weapon settings", rows);
+        Page p = new Page(cat == Category.TOOL ? "toolsystems" : "systems",
+                (cat == Category.TOOL ? "Tool" : "Weapon") + " settings", rows);
         List<Integer> slots = grid(rows);
         for (int i = 0; i < ids.size() && i < slots.size(); i++) {
             String id = ids.get(i);
@@ -591,6 +616,7 @@ public final class MenuSession {
                     .lore("Click to open", "yellow");
             p.set(slots.get(i), ic, c -> {
                 system = id;
+                systemsView = cat == Category.TOOL ? View.TOOL_SYSTEMS : View.SYSTEMS;
                 go(View.KEYS);
             });
         }
@@ -646,7 +672,7 @@ public final class MenuSession {
             shown.add(e);
             p.set(i - from, SettingEdit.icon(e.scope(), e.key(), e.settings().get(e.key().path())), c -> edit(e, c));
         }
-        back(p, 45, parent, parent == View.MAIN ? "the main menu" : "the weapon systems");
+        back(p, 45, parent, parent == View.MAIN ? "the main menu" : parent == View.TOOL_SYSTEMS ? "the tool settings" : "the weapon settings");
         if (view == View.SERVER) {
             p.set(47, Icon.of("minecraft:totem_of_undying", "Immortal players").color("gold")
                     .lore("Never drop below half a heart.").lore(host.immortals().size() + " player(s) now")

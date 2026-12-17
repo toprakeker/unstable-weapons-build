@@ -1,15 +1,21 @@
 package com.toprakeker.unstableweapons.common.menu;
 
 import com.toprakeker.unstableweapons.common.rod.WeaponVariants;
+import com.toprakeker.unstableweapons.common.weapon.Category;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Names, icons and one-line descriptions of the weapons and their variants for the "Get weapons" pages. */
+/** Names, icons and one-line descriptions of the weapons, tools and variants for the "Get weapons" / "Get tools" pages. */
 public final class MenuWeapons {
 
-    /** Picker order; weapons registered later (not listed) follow in registry order. */
-    public static final List<String> ORDER = List.of("nuke", "stab", "wither", "wolf", "railgun", "boss", "resonator", "mafia",
-            "thorns", "stasis", "stasistotem", "nulltotem", "magazine");
+    /** Picker order: the weapons, then the tools ({@link Category}); ids registered later follow in registry order. */
+    public static final List<String> ORDER;
+
+    static {
+        List<String> o = new ArrayList<>(Category.WEAPONS);
+        o.addAll(Category.TOOLS);
+        ORDER = List.copyOf(o);
+    }
 
     private MenuWeapons() {
     }
@@ -19,6 +25,13 @@ public final class MenuWeapons {
         List<String> out = new ArrayList<>();
         for (String id : ORDER) if (registered.contains(id)) out.add(id);
         for (String id : registered) if (!out.contains(id)) out.add(id);
+        return out;
+    }
+
+    /** The weapons or the tools among the registered ids, in picker order. */
+    public static List<String> ordered(List<String> registered, Category category) {
+        List<String> out = new ArrayList<>();
+        for (String id : ordered(registered)) if (Category.of(id) == category) out.add(id);
         return out;
     }
 

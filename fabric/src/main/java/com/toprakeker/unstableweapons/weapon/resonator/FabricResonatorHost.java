@@ -24,7 +24,9 @@ import net.minecraft.particle.ShriekParticleEffect;
 import net.minecraft.particle.TintedParticleEffect;
 import net.minecraft.particle.VibrationParticleEffect;
 import net.minecraft.scoreboard.AbstractTeam;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.stat.Stats;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
@@ -112,6 +114,10 @@ final class FabricResonatorHost implements ResonatorHost {
         UnstableWeapons.LOG.info(line);
     }
 
+    private static int deaths(LivingEntity e) {
+        return e instanceof ServerPlayerEntity sp ? sp.getStatHandler().getStat(Stats.CUSTOM.getOrCreateStat(Stats.DEATHS)) : 0;
+    }
+
     private final class Hit implements Target {
         final LivingEntity e;
         final boolean blame;
@@ -149,9 +155,10 @@ final class FabricResonatorHost implements ResonatorHost {
         @Override
         public Outcome hit() {
             Entity attacker = blame && shooter != null && !shooter.isRemoved() ? shooter : null;
+            int deaths = deaths(e);
             boolean applied = e.damage(w, w.getDamageSources().sonicBoom(attacker), (float) p.damage());
-            // a Carpet fake player is reset to full health and disconnected inside its death: removed = died
-            if (!e.isAlive() || e.isRemoved()) return Outcome.DEATH;
+            // players: the death statistic (a Carpet fake player is healed back to 20 inside its own death)
+            if (!e.isAlive() || e.isRemoved() || deaths(e) > deaths) return Outcome.DEATH;
             return applied ? Outcome.SURVIVED : Outcome.BLOCKED;
         }
     }

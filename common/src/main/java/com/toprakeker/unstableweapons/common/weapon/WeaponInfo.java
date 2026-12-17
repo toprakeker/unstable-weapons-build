@@ -11,6 +11,11 @@ package com.toprakeker.unstableweapons.common.weapon;
  */
 public record WeaponInfo(String id, String system, String displayName, ItemBase item, Trigger trigger) {
 
+    /** Weapon or tool (menus, help); see {@link Category}. */
+    public Category category() {
+        return Category.of(id);
+    }
+
     public enum ItemBase { FISHING_ROD, CROSSBOW, TOTEM, NONE }
 
     public enum Trigger {

@@ -3,7 +3,7 @@
 
 usage: gui_test.py fabric|paper <jar or dist dir> <port> [--only a,b] [--out results.json]
 
-  give       op bot: /orbital opens the main menu; Get weapons -> Nuke -> Rings -> Smaller (shift: 5 rings) -> Give:
+  give       op bot: /orbital opens the main menu; Get tools lists only tools; Get weapons (only weapons) -> Nuke -> Rings -> Smaller (shift: 5 rings) -> Give:
              a fishing rod "Nuke Shot (Rings)" with the lore "Variant: Rings" is in the inventory, the menu closed,
              the log has "menu: GuiOp got 1 nuke rings ... nuke.size=5"
   settings   Weapon settings -> Nuke & Stab: toggle "Keep nuke shapes apart" (config file: false), Explosion size
@@ -143,7 +143,8 @@ class Ctx:
 
 
 def menu_items_leaked(inv) -> list[str]:
-    names = {"Get weapons", "My rods", "Magazine", "Weapon settings", "Server options", "Help", "Close", " ", "Back"}
+    names = {"Get weapons", "Get tools", "My rods", "Magazine", "Weapon settings", "Tool settings", "Server options", "Help",
+             "Close", " ", "Back"}
     leaked = [i.get("label") for i in inv.get("items", []) if i.get("label") in names]
     cur = inv.get("cursor")
     if cur and cur.get("label") in names:
@@ -161,11 +162,18 @@ def t_give(c):
     r.check("give: bare /orbital opens the main menu", w.get("title") == "Unstable Weapons", str(w.get("title")))
     lab = c.labels(w)
     r.check("give: op sees every main button", all(x in lab for x in
-            ("Get weapons", "My rods", "Magazine", "Weapon settings", "Server options", "Help")), str(lab))
+            ("Get weapons", "Get tools", "My rods", "Magazine", "Weapon settings", "Tool settings", "Server options", "Help")),
+            str(lab))
+    w = c.click(OP, "Get tools", title="Get tools")
+    r.check("give: tool picker lists mafia, thorns, stasis, the totems, magazine and no weapon", w is not None and all(
+            x in c.labels(w) for x in ("Mafia Rod", "Thorns Machine", "Stasis Rod", "Stasis Totem", "Totem of Null", "Magazine Rod"))
+            and not any(x in c.labels(w) for x in ("Nuke", "Wither Cannon")), str(c.labels(w) if w else None))
+    c.click(OP, "Back", title="Unstable Weapons")
     w = c.click(OP, "Get weapons", title="Get weapons")
     r.check("give: weapon picker opens", w.get("title") == "Get weapons", str(w.get("title")))
-    r.check("give: weapon picker lists nuke, stab, wither, thorns, stasis", all(x in c.labels(w) for x in
-            ("Nuke", "Stab", "Wither Cannon", "Thorns Machine", "Stasis Rod")), str(c.labels(w)))
+    r.check("give: weapon picker lists the weapons and no tool", all(x in c.labels(w) for x in
+            ("Nuke", "Stab", "Wither Cannon", "Orbital Wolves", "Railgun", "Boss Cannon", "Sonic Resonator"))
+            and not any(x in c.labels(w) for x in ("Thorns Machine", "Stasis Rod", "Mafia Rod")), str(c.labels(w)))
     w = c.click(OP, "Nuke", title="Nuke: pick a variant")
     r.check("give: nuke variants page", all(x in c.labels(w) for x in
             ("Default", "Rings", "Mushroom", "Supernova", "Redstone", "Compressed")), str(c.labels(w)))
@@ -338,7 +346,7 @@ def t_guest(c):
     r.check("guest: menu opens for a non-op", w.get("title") == "Unstable Weapons", str(w.get("title")))
     r.check("guest: sees My rods and Help", "My rods" in lab and "Help" in lab, str(lab))
     r.check("guest: no settings / server options / get weapons", not any(x in lab for x in
-            ("Weapon settings", "Server options", "Get weapons", "Magazine")), str(lab))
+            ("Weapon settings", "Tool settings", "Server options", "Get weapons", "Get tools", "Magazine")), str(lab))
     c.b.send(op="close", name=GUEST)
     time.sleep(0.4)
     m = c.b.mark()

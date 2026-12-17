@@ -30,7 +30,19 @@ class HelpTextTest {
         List<HelpText.Line> p = HelpText.page(1, WEAPONS, OP);
         assertTrue(p.size() <= HelpText.MAX_LINES, "lines " + p.size());
         String t = text(p);
-        assertTrue(t.contains("/orbital give <player> <weapon> [variant] [amount]"), t);
+        assertTrue(t.contains("/orbital give <player> <weapon|tool> [variant] [amount]"), t);
+        // two sections: the weapons' examples under "Weapons:", the tools' under "Tools:"
+        List<String> lines = p.stream().map(HelpText.Line::plain).toList();
+        int w = lines.indexOf("Weapons:"), tl = lines.indexOf("Tools:");
+        assertTrue(w > 0 && tl > w, lines.toString());
+        String weaponPart = String.join("\n", lines.subList(w, tl)), toolPart = String.join("\n", lines.subList(tl, lines.size()));
+        for (String id : List.of("nuke", "stab", "wolf", "railgun", "wither", "boss")) {
+            assertTrue(weaponPart.contains("/orbital give toprakeker " + id), id + " in Weapons: " + weaponPart);
+        }
+        for (String id : List.of("mafia", "thorns", "nullTotem", "stasisTotem", "magazine", "stasis")) {
+            assertTrue(toolPart.contains("/orbital give toprakeker " + id), id + " in Tools: " + toolPart);
+            assertFalse(weaponPart.contains("/orbital give toprakeker " + id + " "), id + " not in Weapons");
+        }
         List<String> s = suggestions(p);
         assertTrue(s.contains("/orbital give toprakeker nuke rings"), s.toString());
         assertTrue(s.contains("/orbital give toprakeker stab star 3"), s.toString());
@@ -53,7 +65,8 @@ class HelpTextTest {
         assertTrue(t.contains("stab: default, square, circle, wide_circle, star, spiral"), t);
         assertTrue(t.contains("wither: default, scatter"), t);
         assertTrue(t.contains("boss: wither, warden, creaking"), t);
-        assertTrue(t.contains("no variants: wolf, stasis, railgun"), t);
+        assertTrue(t.contains("Weapons: wolf, railgun, with variants:"), t);
+        assertTrue(t.contains("Tools: mafia, thorns, stasis, stasistotem, nulltotem, magazine"), t);
         List<String> s = suggestions(p);
         assertTrue(s.contains("/orbital strike <pos> <weapon> [variant]"), s.toString());
         assertTrue(s.contains("/oconfig rod vanilla"), s.toString());
@@ -98,6 +111,10 @@ class HelpTextTest {
         Settings wolf = cfg.system(ArsenalSchemas.WOLF);
         String w = text(HelpText.weapon("wolf", "Orbital Wolf", wolf.schema(), k -> String.valueOf(wolf.get(k)), OP));
         assertTrue(w.contains("No variants."), w);
+        assertTrue(w.contains("wolf (Orbital Wolf, weapon)"), w);
+        Settings mafia = cfg.system("mafia");
+        String m = text(HelpText.weapon("mafia", "Mafia Rod", mafia.schema(), k -> String.valueOf(mafia.get(k)), OP));
+        assertTrue(m.contains("mafia (Mafia Rod, tool)"), m);
         assertTrue(w.contains("amount = 150"), w);
     }
 }

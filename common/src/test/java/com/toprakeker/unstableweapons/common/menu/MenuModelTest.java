@@ -17,7 +17,10 @@ import com.toprakeker.unstableweapons.common.settings.SettingKey;
 import com.toprakeker.unstableweapons.common.settings.SettingType;
 import com.toprakeker.unstableweapons.common.settings.Settings;
 import com.toprakeker.unstableweapons.common.settings.SettingsSchema;
+import com.toprakeker.unstableweapons.common.weapon.Category;
+import com.toprakeker.unstableweapons.common.weapon.BuiltinWeapons;
 import com.toprakeker.unstableweapons.common.weapon.MagazineEntry;
+import com.toprakeker.unstableweapons.common.weapon.WeaponKeys;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -109,20 +112,21 @@ class MenuModelTest {
     @Test
     void trustedSeesWeaponsAndSettingsButNoServerOptions() {
         List<String> n = names(new MenuSession(new FakeHost(false, true)).page());
-        assertTrue(n.containsAll(List.of("Get weapons", "My rods", "Magazine", "Weapon settings", "Help")), n.toString());
+        assertEquals(List.of("Get weapons", "Get tools", "My rods", "Magazine", "Weapon settings", "Tool settings", "Help", "Close"), n);
         assertFalse(n.contains("Server options"));
     }
 
     @Test
     void opSeesEverything() {
         List<String> n = names(new MenuSession(new FakeHost(true, false)).page());
-        assertEquals(List.of("Get weapons", "My rods", "Magazine", "Weapon settings", "Server options", "Help", "Close"), n);
+        assertEquals(List.of("Get weapons", "Get tools", "My rods", "Magazine", "Weapon settings", "Tool settings",
+                "Server options", "Help", "Close"), n);
     }
 
     @Test
     void pagesAViewerMayNotSeeFallBackToTheMainMenu() {
         MenuSession guest = new MenuSession(new FakeHost(false, false));
-        for (View v : List.of(View.WEAPONS, View.SYSTEMS, View.SERVER, View.MAGAZINE, View.IMMORTAL)) {
+        for (View v : List.of(View.WEAPONS, View.TOOLS, View.SYSTEMS, View.TOOL_SYSTEMS, View.SERVER, View.MAGAZINE, View.IMMORTAL)) {
             guest.open(v);
             assertEquals("main", guest.page().id(), v.name());
         }
@@ -303,6 +307,86 @@ class MenuModelTest {
         assertNull(s.currentOrder().overrides());
     }
 
+
+    // ------------------------------------------------------------------ weapons and tools
+
+    @Test
+    void everyIdHasACategoryAndTheListsAreToprakS() {
+        assertEquals(List.of("nuke", "stab", "wither", "wolf", "railgun", "boss", "resonator"), Category.WEAPONS);
+        assertEquals(List.of("mafia", "thorns", "stasis", "stasistotem", "nulltotem", "magazine"), Category.TOOLS);
+        // every registered weapon id: the built-ins, the weapons agent's ids, the resonator
+        List<String> registered = new ArrayList<>(List.of(BuiltinWeapons.NUKE.id(), BuiltinWeapons.STAB.id(), BuiltinWeapons.WOLF.id(),
+                BuiltinWeapons.STASIS.id(), BuiltinWeapons.RAILGUN.id(), BuiltinWeapons.WITHER.id(), WeaponKeys.BOSS, WeaponKeys.MAFIA,
+                WeaponKeys.THORNS, WeaponKeys.NULL_TOTEM, WeaponKeys.STASIS_TOTEM, WeaponKeys.MAGAZINE,
+                com.toprakeker.unstableweapons.common.resonator.ResonatorSettings.WEAPON));
+        for (String id : registered) assertTrue(Category.known(id), id + " has no category");
+        assertEquals(new HashSet<>(registered), new HashSet<>(MenuWeapons.ORDER), "menu order = the registered ids");
+        for (String id : Category.WEAPONS) assertEquals(Category.WEAPON, Category.of(id), id);
+        for (String id : Category.TOOLS) assertEquals(Category.TOOL, Category.of(id), id);
+        assertEquals(Category.TOOL, BuiltinWeapons.STASIS.category());
+        assertEquals(Category.WEAPON, BuiltinWeapons.WITHER.category());
+        // every settings system belongs to one side
+        for (String sys : ArsenalSchemas.SYSTEMS.keySet()) assertNotNull(Category.ofSystem(sys), sys);
+        assertEquals(Category.TOOL, Category.ofSystem("nullTotem"));
+        assertEquals(Category.WEAPON, Category.ofSystem("withercannon"));
+    }
+
+    @Test
+    void getWeaponsAndGetToolsListOnlyTheirOwnIds() {
+        FakeHost h = new FakeHost(true, true);
+        MenuSession s = new MenuSession(h);
+        click(s, "Get weapons");
+        Page w = s.page();
+        assertEquals("weapons", w.id());
+        assertEquals("Get weapons", w.title());
+        for (String id : Category.WEAPONS) assertTrue(w.find(MenuWeapons.name(id, null)) >= 0, id);
+        for (String id : Category.TOOLS) assertTrue(w.find(MenuWeapons.name(id, null)) < 0, id);
+        click(s, "Back");
+        click(s, "Get tools");
+        Page t = s.page();
+        assertEquals("tools", t.id());
+        assertEquals("Get tools", t.title());
+        for (String id : Category.TOOLS) assertTrue(t.find(MenuWeapons.name(id, null)) >= 0, id);
+        for (String id : Category.WEAPONS) assertTrue(t.find(MenuWeapons.name(id, null)) < 0, id);
+        // a tool's amount page goes back to the tool list; give uses the same id as /orbital give
+        click(s, "Mafia Rod");
+        assertTrue(lore(s.page().icon(s.page().find("Back"))).contains("the tool list"));
+        click(s, "Back");
+        assertEquals("tools", s.page().id());
+        click(s, "Magazine Rod");
+        click(s, "Give");
+        assertEquals("magazine", h.given.get(0).weapon());
+    }
+
+    @Test
+    void weaponAndToolSettingsSplitTheSystems() {
+        FakeHost h = new FakeHost(true, true);
+        MenuSession s = new MenuSession(h);
+        click(s, "Weapon settings");
+        Page w = s.page();
+        assertEquals("Weapon settings", w.title());
+        click(s, "Back");
+        click(s, "Tool settings");
+        Page t = s.page();
+        assertEquals("Tool settings", t.title());
+        for (String sys : ArsenalSchemas.SYSTEMS.keySet()) {
+            String n = SettingLabels.systemName(sys);
+            boolean tool = Category.ofSystem(sys) == Category.TOOL;
+            assertEquals(tool, t.find(n) >= 0, sys + " on Tool settings");
+            assertEquals(!tool, w.find(n) >= 0, sys + " on Weapon settings");
+        }
+        click(s, SettingLabels.systemName("mafia"));
+        assertEquals("keys", s.page().id());
+        assertTrue(lore(s.page().icon(s.page().find("Back"))).contains("the tool settings"));
+        click(s, "Back");
+        assertEquals("Tool settings", s.page().title());
+    }
+
+    @Test
+    void weaponsAndToolsHaveTheirOwnWordsInTheHelpPage() {
+        assertTrue(String.join(" ", MenuSession.HELP_LINES).contains("'Get tools'"));
+    }
+
     @Test
     void witherUntouchedRadiusAndSalvosFollowTheServerAndAreClamped() {
         FakeHost h = new FakeHost(true, true);
@@ -352,7 +436,7 @@ class MenuModelTest {
     void thornsNeedsAVictimBeforeGive() {
         FakeHost h = new FakeHost(true, true);
         MenuSession s = new MenuSession(h);
-        s.open(View.WEAPONS);
+        s.open(View.TOOLS);
         click(s, "Thorns Machine");
         click(s, "Give");
         assertTrue(h.given.isEmpty());
@@ -368,7 +452,7 @@ class MenuModelTest {
     @Test
     void stasisOffersHereAndWhereILook() {
         MenuSession s = new MenuSession(new FakeHost(true, true));
-        s.open(View.WEAPONS);
+        s.open(View.TOOLS);
         click(s, "Stasis Rod");
         assertEquals(MenuHost.Spot.HERE, s.currentOrder().spot());
         click(s, "Where I look");
@@ -400,7 +484,7 @@ class MenuModelTest {
         FakeHost h = new FakeHost(true, true);
         for (SettingsSchema schema : ArsenalSchemas.SYSTEMS.values()) {
             MenuSession s = new MenuSession(h);
-            s.open(View.SYSTEMS);
+            s.open(Category.ofSystem(schema.id()) == Category.TOOL ? View.TOOL_SYSTEMS : View.SYSTEMS);
             click(s, SettingLabels.systemName(schema.id()));
             assertEquals("keys", s.page().id(), schema.id());
             List<Page.Button> buttons = allSettingButtons(s);

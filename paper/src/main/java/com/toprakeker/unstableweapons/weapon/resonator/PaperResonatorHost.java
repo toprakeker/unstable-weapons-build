@@ -175,10 +175,12 @@ final class PaperResonatorHost implements ResonatorHost {
             DamageSource.Builder b = DamageSource.builder(DamageType.SONIC_BOOM);
             if (blame && shooter != null && shooter.isValid()) b = b.withCausingEntity(shooter).withDirectEntity(shooter);
             double hb = e.getHealth();
+            int db = e instanceof Player pl ? pl.getStatistic(org.bukkit.Statistic.DEATHS) : 0;
             int tb = totems(e);
             int nb = e.getNoDamageTicks();
             e.damage(p.damage(), b.build());
             if (e.isDead() || e.getHealth() <= 0 || !e.isValid()) return Outcome.DEATH;
+            if (e instanceof Player pl && pl.getStatistic(org.bukkit.Statistic.DEATHS) > db) return Outcome.DEATH;
             return totems(e) < tb || e.getHealth() < hb || e.getNoDamageTicks() > nb ? Outcome.SURVIVED : Outcome.BLOCKED;
         }
     }
