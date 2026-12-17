@@ -11,7 +11,6 @@ import java.util.Map;
 import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
-import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.SoundCategory;
@@ -20,7 +19,6 @@ import org.bukkit.World;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
-import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -103,29 +101,24 @@ final class PaperResonatorHost implements ResonatorHost {
     }
 
     @Override
-    public List<? extends Target> scan(double cx, double cz, double radius, double y0, double y1) {
+    public List<? extends Target> scan(double cx, double cz, double radius) {
+        // the whole column: everyone under the circle, at any height, the shooter and its team too
         Scoreboard sb = Bukkit.getScoreboardManager().getMainScoreboard();
         Team team = shooter == null ? null : team(sb, shooter);
-        double r2 = radius * radius;
-        BoundingBox box = new BoundingBox(cx - radius, y0, cz - radius, cx + radius, y1, cz + radius);
+        BoundingBox column = new BoundingBox(cx - radius, ResonatorRules.COLUMN_MIN_Y, cz - radius,
+                cx + radius, ResonatorRules.COLUMN_MAX_Y, cz + radius);
         List<Target> out = new ArrayList<>();
-        for (Entity en : w.getNearbyEntities(box, en -> en instanceof LivingEntity)) {
+        for (Entity en : w.getNearbyEntities(column, en -> en instanceof LivingEntity)) {
             LivingEntity e = (LivingEntity) en;
             if (e.isDead() || !e.isValid()) continue;
             Location l = e.getLocation();
-            if (sq(l.getX() - cx) + sq(l.getZ() - cz) > r2) continue;
-            boolean isPlayer = e instanceof Player;
-            boolean cs = isPlayer && (((Player) e).getGameMode() == GameMode.CREATIVE || ((Player) e).getGameMode() == GameMode.SPECTATOR);
+            if (!ResonatorRules.underCircle(l.getX(), l.getZ(), cx, cz, radius)) continue;
             boolean isShooter = e == shooter || (shooterId != null && shooterId.equals(e.getUniqueId()));
             Team t = team == null ? null : team(sb, e);
             boolean sameTeam = team != null && t != null && team.getName().equals(t.getName());
-            if (ResonatorRules.eligible(isPlayer, cs, e instanceof ArmorStand, isShooter, sameTeam, p)) out.add(new Hit(e));
+            out.add(new Hit(e, ResonatorRules.blameShooter(e instanceof Player, isShooter, sameTeam)));
         }
         return out;
-    }
-
-    private static double sq(double v) {
-        return v * v;
     }
 
     @Override
@@ -145,9 +138,11 @@ final class PaperResonatorHost implements ResonatorHost {
 
     private final class Hit implements Target {
         final LivingEntity e;
+        final boolean blame;
 
-        Hit(LivingEntity e) {
+        Hit(LivingEntity e, boolean blame) {
             this.e = e;
+            this.blame = blame;
         }
 
         @Override
@@ -178,7 +173,7 @@ final class PaperResonatorHost implements ResonatorHost {
         @Override
         public Outcome hit() {
             DamageSource.Builder b = DamageSource.builder(DamageType.SONIC_BOOM);
-            if (shooter != null && shooter.isValid()) b = b.withCausingEntity(shooter).withDirectEntity(shooter);
+            if (blame && shooter != null && shooter.isValid()) b = b.withCausingEntity(shooter).withDirectEntity(shooter);
             double hb = e.getHealth();
             int tb = totems(e);
             int nb = e.getNoDamageTicks();

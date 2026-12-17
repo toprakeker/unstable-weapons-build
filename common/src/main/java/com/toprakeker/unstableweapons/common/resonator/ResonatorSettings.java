@@ -20,9 +20,6 @@ public final class ResonatorSettings {
     public static final String PULSE_INTERVAL = "pulseInterval";
     public static final String DAMAGE = "damage";
     public static final String MAX_HITS = "maxHitsPerTick";
-    public static final String AFFECT_PLAYERS = "affectPlayers";
-    public static final String AFFECT_MOBS = "affectMobs";
-    public static final String EXCLUDE_TEAM = "excludeTeam";
     public static final String PARTICLES = "particles";
     public static final String SOUND_VOLUME = "soundVolume";
     public static final String DELAY = "delay";
@@ -49,14 +46,11 @@ public final class ResonatorSettings {
     /** The settings system (also used by the unit tests on its own). */
     public static SettingsSchema schema() {
         return new SettingsSchema(SYSTEM)
-                .add(SettingKey.integer(RADIUS, 36, 2, 96, "blocks around the target that the sonic dome reaches"))
+                .add(SettingKey.integer(RADIUS, 36, 2, 96, "hits everyone under the circle (any height), including you"))
                 .add(SettingKey.integer(PULSES, 1, 1, MAX_PULSES, "sonic domes per strike (each pops at most one totem)"))
                 .add(SettingKey.integer(PULSE_INTERVAL, 40, MIN_INTERVAL, 200, "ticks between two pulses (11 or more)"))
                 .add(SettingKey.decimal(DAMAGE, 1000, 0, 1_000_000, "sonic_boom damage per pulse (HP), ignores armor"))
                 .add(SettingKey.integer(MAX_HITS, 60, 1, 1000, "most targets damaged per tick (the rest wait)"))
-                .add(SettingKey.bool(AFFECT_PLAYERS, true, "players are hit"))
-                .add(SettingKey.bool(AFFECT_MOBS, true, "mobs and other living entities are hit"))
-                .add(SettingKey.bool(EXCLUDE_TEAM, true, "the shooter's scoreboard team is spared"))
                 .add(SettingKey.integer(PARTICLES, 100, 0, 100, "particle amount in percent (performance mode halves it)"))
                 .add(SettingKey.decimal(SOUND_VOLUME, 1.0, 0, 4, "sound volume multiplier"))
                 .add(SettingKey.integer(DELAY, 0, 0, 72_000, "ticks before the sky ring starts charging"));
@@ -64,15 +58,14 @@ public final class ResonatorSettings {
 
     /** Everything the sequence needs from the settings, resolved once per strike. */
     public record Params(double radius, int pulses, int interval, double damage, int maxHitsPerTick,
-                         boolean players, boolean mobs, boolean excludeTeam, double particleFactor, float volume) {
+                         double particleFactor, float volume) {
     }
 
     public static Params params(Settings s, boolean performanceMode) {
         int pulses = clamp(s.getInt(PULSES), 1, MAX_PULSES);
         int interval = Math.max(MIN_INTERVAL, s.getInt(PULSE_INTERVAL));
         return new Params(Math.max(2, s.getInt(RADIUS)), pulses, interval, Math.max(0, s.getDouble(DAMAGE)),
-                Math.max(1, s.getInt(MAX_HITS)), s.getBool(AFFECT_PLAYERS), s.getBool(AFFECT_MOBS), s.getBool(EXCLUDE_TEAM),
-                particleFactor(s.getInt(PARTICLES), performanceMode), (float) Math.max(0, s.getDouble(SOUND_VOLUME)));
+                Math.max(1, s.getInt(MAX_HITS)), particleFactor(s.getInt(PARTICLES), performanceMode), (float) Math.max(0, s.getDouble(SOUND_VOLUME)));
     }
 
     /** particles % of the setting, halved in performance mode. */

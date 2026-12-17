@@ -300,9 +300,10 @@ public final class OrbitalCommand {
             if (eq <= 0) return "Expected key=value, got '" + pair + "'";
             String key = pair.substring(0, eq), value = pair.substring(eq + 1);
             SettingKey k = schema.get(key);
+            if (k == null) k = schema.keys().stream().filter(c -> c.path().equalsIgnoreCase(key)).findFirst().orElse(null);
             if (k == null) return "Unknown " + schema.id() + " setting '" + key + "'";
             try {
-                out.put(key, k.format(k.parse(value)));
+                out.put(schema.get(key) != null ? key : k.path(), k.format(k.parse(value)));
             } catch (IllegalArgumentException e) {
                 return e.getMessage();
             }

@@ -68,7 +68,7 @@ public final class MenuWeapons {
             case "wolf" -> "Drops a pack of strong wolves on the target.";
             case "railgun" -> "A crossbow that fires a burst of fast arrows.";
             case "boss" -> "Spawns bosses at the target.";
-            case "resonator" -> "A sonic dome hits everything around the target: ignores armor, pops one totem per pulse.";
+            case "resonator" -> "A sonic dome hits everyone under the circle, including you: ignores armor, pops one totem per pulse.";
             case "mafia" -> "Hook a player, reel: they fall into the void.";
             case "thorns" -> "Hurts the chosen players from anywhere.";
             case "stasis" -> "Teleports you to a saved spot.";

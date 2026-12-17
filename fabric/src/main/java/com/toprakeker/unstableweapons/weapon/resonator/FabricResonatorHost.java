@@ -13,7 +13,6 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.decoration.ArmorStandEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.particle.BlockStateParticleEffect;
 import net.minecraft.particle.DustColorTransitionParticleEffect;
@@ -92,25 +91,20 @@ final class FabricResonatorHost implements ResonatorHost {
     }
 
     @Override
-    public List<? extends Target> scan(double cx, double cz, double radius, double y0, double y1) {
+    public List<? extends Target> scan(double cx, double cz, double radius) {
+        // the whole column: everyone under the circle, at any height, the shooter and its team too
+        Box column = new Box(cx - radius, ResonatorRules.COLUMN_MIN_Y, cz - radius, cx + radius, ResonatorRules.COLUMN_MAX_Y, cz + radius);
+        List<LivingEntity> found = w.getEntitiesByClass(LivingEntity.class, column,
+                e -> e.isAlive() && ResonatorRules.underCircle(e.getX(), e.getZ(), cx, cz, radius));
         AbstractTeam team = shooter == null ? null : shooter.getScoreboardTeam();
-        double r2 = radius * radius;
-        List<LivingEntity> found = w.getEntitiesByClass(LivingEntity.class, new Box(cx - radius, y0, cz - radius, cx + radius, y1, cz + radius),
-                e -> e.isAlive() && sq(e.getX() - cx) + sq(e.getZ() - cz) <= r2);
         List<Target> out = new ArrayList<>(found.size());
         for (LivingEntity e : found) {
-            boolean isPlayer = e instanceof PlayerEntity;
-            boolean cs = isPlayer && (((PlayerEntity) e).isCreative() || e.isSpectator());
             boolean isShooter = e == shooter || (shooterId != null && shooterId.equals(e.getUuid()));
             AbstractTeam t = e.getScoreboardTeam();
             boolean sameTeam = team != null && t != null && team.getName().equals(t.getName());
-            if (ResonatorRules.eligible(isPlayer, cs, e instanceof ArmorStandEntity, isShooter, sameTeam, p)) out.add(new Hit(e));
+            out.add(new Hit(e, ResonatorRules.blameShooter(e instanceof PlayerEntity, isShooter, sameTeam)));
         }
         return out;
-    }
-
-    private static double sq(double v) {
-        return v * v;
     }
 
     @Override
@@ -120,9 +114,11 @@ final class FabricResonatorHost implements ResonatorHost {
 
     private final class Hit implements Target {
         final LivingEntity e;
+        final boolean blame;
 
-        Hit(LivingEntity e) {
+        Hit(LivingEntity e, boolean blame) {
             this.e = e;
+            this.blame = blame;
         }
 
         @Override
@@ -152,7 +148,7 @@ final class FabricResonatorHost implements ResonatorHost {
 
         @Override
         public Outcome hit() {
-            Entity attacker = shooter != null && !shooter.isRemoved() ? shooter : null;
+            Entity attacker = blame && shooter != null && !shooter.isRemoved() ? shooter : null;
             boolean applied = e.damage(w, w.getDamageSources().sonicBoom(attacker), (float) p.damage());
             if (!e.isAlive()) return Outcome.DEATH;
             return applied ? Outcome.SURVIVED : Outcome.BLOCKED;

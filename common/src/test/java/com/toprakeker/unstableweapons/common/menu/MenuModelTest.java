@@ -11,6 +11,7 @@ import com.toprakeker.unstableweapons.common.menu.MenuHost.GiveOrder;
 import com.toprakeker.unstableweapons.common.menu.MenuHost.PlayerRef;
 import com.toprakeker.unstableweapons.common.menu.MenuHost.Result;
 import com.toprakeker.unstableweapons.common.menu.MenuSession.View;
+import com.toprakeker.unstableweapons.common.resonator.ResonatorSettings;
 import com.toprakeker.unstableweapons.common.rod.ArmedRod;
 import com.toprakeker.unstableweapons.common.settings.SettingKey;
 import com.toprakeker.unstableweapons.common.settings.SettingType;
@@ -182,6 +183,124 @@ class MenuModelTest {
         GiveOrder o = h.given.get(0);
         assertEquals("wither", o.weapon());
         assertEquals("radius=46 shots=6", o.overrides());
+    }
+
+    private static Icon icon(Page p, String prefix) {
+        int slot = p.findPrefix(prefix);
+        assertTrue(slot >= 0, "no button '" + prefix + "...' on page " + p.id() + ": " + names(p));
+        return p.icon(slot);
+    }
+
+    private static String lore(Icon i) {
+        StringBuilder b = new StringBuilder();
+        for (Icon.Line l : i.lore()) b.append(l.text()).append('\n');
+        return b.toString();
+    }
+
+    /** What GiveService does with the menu's overrides: key=value pairs, stored lower case on Paper. */
+    private static Settings bakedRod(FakeHost h, GiveOrder o, boolean paperLowerCase) {
+        Map<String, String> ov = new LinkedHashMap<>();
+        if (o.overrides() != null) {
+            for (String pair : o.overrides().split(" ")) {
+                String[] kv = pair.split("=", 2);
+                ov.put(paperLowerCase ? kv[0].toLowerCase(java.util.Locale.ROOT) : kv[0], kv[1]);
+            }
+        }
+        return h.systems.get(ResonatorSettings.SYSTEM).withOverrides(ov);
+    }
+
+    @Test
+    void resonatorRowShowsTheLiveServerValuesAndBakesRadiusAndPulses() {
+        FakeHost h = new FakeHost(true, true);
+        MenuSession s = new MenuSession(h);
+        s.open(View.WEAPONS);
+        click(s, "Sonic Resonator");
+        Page p = s.page();
+        assertEquals("order", p.id(), "no variants: straight to the amount page");
+        // default server settings: radius 36, pulses 1
+        assertEquals(19, p.find("Smaller radius"));
+        assertEquals(20, p.findPrefix("Radius: "));
+        assertEquals(21, p.find("Bigger radius"));
+        assertEquals(23, p.find("Fewer pulses"));
+        assertEquals(24, p.findPrefix("Pulses: "));
+        assertEquals(25, p.find("More pulses"));
+        Icon r = icon(p, "Radius: ");
+        assertEquals("Radius: 36", r.name());
+        assertEquals("minecraft:echo_shard", r.item());
+        assertTrue(lore(r).contains("36 blocks, from 2 to 96"), lore(r));
+        assertTrue(lore(r).contains("Server setting: 36"), lore(r));
+        assertTrue(lore(r).contains("including you"), lore(r));
+        assertFalse(lore(r).contains("back to the server setting"), "untouched: nothing to reset");
+        Icon pu = icon(p, "Pulses: ");
+        assertEquals("Pulses: 1", pu.name());
+        assertEquals("minecraft:sculk_shrieker", pu.item());
+        assertTrue(lore(pu).contains("Each pulse pops one totem;"), lore(pu));
+        assertTrue(lore(pu).contains("4 pulses wipe 3-totem targets."), lore(pu));
+        assertTrue(lore(pu).contains("Server setting: 1"), lore(pu));
+        // the summary shows them too
+        assertTrue(lore(p.icon(4)).contains("Radius: 36 blocks"), lore(p.icon(4)));
+        assertTrue(lore(p.icon(4)).contains("Pulses: 1"), lore(p.icon(4)));
+
+        click(s, "Smaller radius", Click.SHIFT_LEFT); // 36 -> 26
+        for (int i = 0; i < 6; i++) click(s, "Smaller radius"); // -> 20
+        click(s, "More pulses");                      // 1 -> 2
+        click(s, "More pulses", Click.SHIFT_LEFT);    // 2 -> 7
+        click(s, "Fewer pulses", Click.SHIFT_LEFT);   // 7 -> 2
+        click(s, "More pulses");                      // -> 3
+        click(s, "More pulses");                      // -> 4
+        p = s.page();
+        assertEquals("Radius: 20", icon(p, "Radius: ").name());
+        assertTrue(lore(icon(p, "Radius: ")).contains("Click: back to the server setting"));
+        assertEquals("Pulses: 4", icon(p, "Pulses: ").name());
+        click(s, "Give");
+        GiveOrder o = h.given.get(0);
+        assertEquals("resonator", o.weapon());
+        assertEquals("radius=20 pulses=4", o.overrides());
+        // the rod fires with them, on Fabric (keys as given) and Paper (NamespacedKeys are lower case)
+        for (boolean paper : new boolean[] {false, true}) {
+            ResonatorSettings.Params rp = ResonatorSettings.params(bakedRod(h, o, paper), false);
+            assertEquals(20, rp.radius(), "radius on " + (paper ? "Paper" : "Fabric"));
+            assertEquals(4, rp.pulses());
+            assertEquals(40, rp.interval(), "the rest follows the server");
+        }
+        assertEquals(36, h.systems.get("resonator").getInt("radius"), "the server setting is untouched");
+        assertEquals(1, h.systems.get("resonator").getInt("pulses"));
+    }
+
+    @Test
+    void resonatorFollowsChangedServerSettingsClampsToTheSchemaAndResets() {
+        FakeHost h = new FakeHost(true, true);
+        assertNull(h.systems.get("resonator").set("radius", "50"));
+        assertNull(h.systems.get("resonator").set("pulses", "3"));
+        MenuSession s = new MenuSession(h);
+        s.open(View.WEAPONS);
+        click(s, "Sonic Resonator");
+        assertEquals("Radius: 50", icon(s.page(), "Radius: ").name(), "live server value, not a hardcoded 36");
+        assertEquals("Pulses: 3", icon(s.page(), "Pulses: ").name());
+        assertTrue(lore(icon(s.page(), "Radius: ")).contains("Server setting: 50"));
+        click(s, "Give");
+        assertNull(h.given.get(0).overrides(), "untouched: the rod follows the server settings");
+
+        s = new MenuSession(h);
+        s.open(View.WEAPONS);
+        click(s, "Sonic Resonator");
+        for (int i = 0; i < 10; i++) click(s, "Bigger radius", Click.SHIFT_LEFT);
+        for (int i = 0; i < 5; i++) click(s, "More pulses", Click.SHIFT_LEFT);
+        assertEquals("radius=96 pulses=10", s.currentOrder().overrides(), "clamped to 96 / 10");
+        for (int i = 0; i < 20; i++) click(s, "Smaller radius", Click.SHIFT_LEFT);
+        for (int i = 0; i < 5; i++) click(s, "Fewer pulses", Click.SHIFT_LEFT);
+        assertEquals("radius=2 pulses=1", s.currentOrder().overrides(), "clamped to 2 / 1");
+        click(s, "Radius: 2");
+        assertEquals("pulses=1", s.currentOrder().overrides(), "click on the radius = back to the server setting");
+        click(s, "Pulses: 1");
+        assertNull(s.currentOrder().overrides());
+        // a new weapon pick forgets the picks
+        click(s, "Bigger radius");
+        click(s, "Back");
+        click(s, "Wither Cannon");
+        click(s, "Back");
+        click(s, "Sonic Resonator");
+        assertNull(s.currentOrder().overrides());
     }
 
     @Test

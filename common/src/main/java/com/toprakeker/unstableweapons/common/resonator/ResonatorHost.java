@@ -89,10 +89,11 @@ public interface ResonatorHost {
     void sound(Sound s, double x, double y, double z, float volume, float pitch);
 
     /**
-     * Living entities the shell of a pulse can reach: within {@code radius} horizontally of (cx, cz) and between
-     * y0 and y1, already filtered by {@link ResonatorRules#eligible} (shooter, team, players / mobs).
+     * Every living entity under the circle: horizontal distance to (cx, cz) at most {@code radius}, at any height
+     * ({@link ResonatorRules#COLUMN_MIN_Y} to {@link ResonatorRules#COLUMN_MAX_Y}). No selection: the shooter, its
+     * team, players and mobs alike (vanilla damage decides about creative / spectator players and armor stands).
      */
-    List<? extends Target> scan(double cx, double cz, double radius, double y0, double y1);
+    List<? extends Target> scan(double cx, double cz, double radius);
 
     void log(String line);
 }

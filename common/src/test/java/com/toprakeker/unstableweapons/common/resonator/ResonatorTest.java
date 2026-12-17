@@ -33,9 +33,9 @@ class ResonatorTest {
         assertEquals(40, v.getInt("pulseInterval"));
         assertEquals(1000.0, v.getDouble("damage"));
         assertEquals(60, v.getInt("maxHitsPerTick"));
-        assertTrue(v.getBool("affectPlayers"));
-        assertTrue(v.getBool("affectMobs"));
-        assertTrue(v.getBool("excludeTeam"));
+        for (String gone : List.of("affectPlayers", "affectMobs", "excludeTeam")) {
+            assertNull(s.get(gone), gone + ": no target selection any more, everyone under the circle is hit");
+        }
         assertEquals(100, v.getInt("particles"));
         assertEquals(1.0, v.getDouble("soundVolume"));
         assertEquals(0, v.getInt("delay"));
@@ -63,26 +63,72 @@ class ResonatorTest {
         assertEquals(0.5, ResonatorSettings.params(item, true).particleFactor(), "performance mode halves particles");
         assertEquals(1, base.getInt("pulses"), "the server value is untouched");
         // Paper keeps item overrides as lower-case NamespacedKeys
-        Settings paperItem = base.withOverrides(Map.of("pulseinterval", "20", "maxhitspertick", "5", "excludeteam", "false"));
+        Settings paperItem = base.withOverrides(Map.of("pulseinterval", "20", "maxhitspertick", "5", "radius", "20", "pulses", "4"));
         assertEquals(20, paperItem.getInt("pulseInterval"));
         assertEquals(5, paperItem.getInt("maxHitsPerTick"));
-        assertFalse(paperItem.getBool("excludeTeam"));
+        assertEquals(20, ResonatorSettings.params(paperItem, false).radius());
+        assertEquals(4, ResonatorSettings.params(paperItem, false).pulses());
+        // rods given before the rule change may still carry excludeteam=false: ignored, the rod still works
+        Settings oldRod = base.withOverrides(Map.of("excludeteam", "false", "radius", "12"));
+        assertEquals(12, oldRod.getInt("radius"));
     }
 
     @Test
-    void whoIsHit() {
-        ResonatorSettings.Params all = params(1, 40, 60, true, true, true);
-        assertFalse(ResonatorRules.eligible(false, false, false, true, false, all), "shooter always spared");
-        assertFalse(ResonatorRules.eligible(true, false, false, true, false, params(1, 40, 60, true, true, false)));
-        assertFalse(ResonatorRules.eligible(false, false, false, false, true, all), "team spared");
-        assertTrue(ResonatorRules.eligible(false, false, false, false, true, params(1, 40, 60, true, true, false)),
-                "excludeTeam off: team is hit");
-        assertFalse(ResonatorRules.eligible(false, false, true, false, false, all), "armor stands never");
-        assertFalse(ResonatorRules.eligible(true, true, false, false, false, all), "creative / spectator never");
-        assertTrue(ResonatorRules.eligible(true, false, false, false, false, all));
-        assertFalse(ResonatorRules.eligible(true, false, false, false, false, params(1, 40, 60, false, true, true)));
-        assertFalse(ResonatorRules.eligible(false, false, false, false, false, params(1, 40, 60, true, false, true)));
-        assertTrue(ResonatorRules.eligible(false, false, false, false, false, all));
+    void everyoneUnderTheCircleAtAnyHeight() {
+        assertTrue(ResonatorRules.underCircle(36.5, 0.5, 0.5, 0.5, 36), "exactly on the edge");
+        assertFalse(ResonatorRules.underCircle(37.0, 0.5, 0.5, 0.5, 36), "just outside");
+        assertEquals(5.0, ResonatorRules.horizontalDistance(3.5, 4.5, 0.5, 0.5), 1e-9);
+        assertTrue(ResonatorRules.COLUMN_MIN_Y <= -20_000_000 && ResonatorRules.COLUMN_MAX_Y >= 20_000_000, "the whole column");
+        // the shooter and its team are hit; they just get no attacker (vanilla friendly fire / pvp would spare them)
+        assertFalse(ResonatorRules.blameShooter(true, true, false), "the shooter hits itself without an attacker");
+        assertFalse(ResonatorRules.blameShooter(false, true, false), "a mob shooter too");
+        assertFalse(ResonatorRules.blameShooter(true, false, true), "teammate players: no attacker, so friendlyFire false can't spare them");
+        assertTrue(ResonatorRules.blameShooter(false, false, true), "team mobs: vanilla has no friendly fire check, keep the attacker");
+        assertTrue(ResonatorRules.blameShooter(true, false, false), "everyone else: the shooter is the attacker");
+    }
+
+    @Test
+    void theShooterInsideTheArmyDiesWithIt() {
+        Sim sim = new Sim(TestArmy.layout(1000, 1.5));
+        Sim.Zombie shooter = sim.add(0.5, 58, 0.5, 0); // stands in the middle of the army, no totem
+        ResonatorSequence seq = sim.run(params(4, 40, 60));
+        assertEquals(0, shooter.hp, "the shooter is hit like everyone else");
+        assertArrayEquals(new int[] {223, 264, 263, 250}, TestArmy.perClass(TestArmy.layout(1000, 1.5)), "army split unchanged");
+        assertArrayEquals(new int[] {224, 264, 263, 250}, seq.deathsPerPulse(), "the army's 223/264/263/250 + the shooter in pulse 1");
+        assertArrayEquals(new int[] {1001, 777, 513, 250}, seq.targetsPerPulse());
+        assertEquals(0, sim.alive());
+    }
+
+    @Test
+    void theColumnReachesAnyHeightButNotPastTheRadius() {
+        Sim sim = new Sim(List.of());
+        Sim.Zombie high = sim.add(0.5, 57 + 120, 0.5, 0);        // 120 blocks above the centre
+        Sim.Zombie highEdge = sim.add(0.5 + 35.9, 57 + 120, 0.5, 0); // high, just inside
+        Sim.Zombie sky = sim.add(10.5, 2000, 0.5, 0);             // far above the build limit (elytra)
+        Sim.Zombie deep = sim.add(-10.5, -200, 0.5, 0);           // below the world bottom
+        Sim.Zombie outHigh = sim.add(0.5 + 36.2, 57 + 120, 0.5, 0); // just outside, high
+        Sim.Zombie outLow = sim.add(0.5, 57, 0.5 - 36.2, 0);      // just outside, on the ground
+        Sim.Zombie team = sim.add(3.5, 57, 0.5, 0);               // the shooter's teammate: no special case
+        ResonatorSequence seq = sim.run(params(1, 40, 60));
+        assertEquals(0, high.hp, "120 blocks above the centre is hit");
+        assertEquals(0, highEdge.hp);
+        assertEquals(0, sky.hp);
+        assertEquals(0, deep.hp);
+        assertEquals(0, team.hp, "teammates are hit");
+        assertEquals(20, outHigh.hp, "outside the radius at any height is safe");
+        assertEquals(20, outLow.hp);
+        assertArrayEquals(new int[] {5}, seq.targetsPerPulse());
+    }
+
+    @Test
+    void theShellReachesTargetsByHorizontalDistanceOnly() {
+        Sim sim = new Sim(List.of());
+        Sim.Zombie low = sim.add(20.5, 57, 0.5, 0);
+        Sim.Zombie high = sim.add(20.5, 57 + 120, 0.5, 0);
+        Sim.Zombie near = sim.add(5.5, 57 + 60, 0.5, 0);
+        sim.run(params(1, 40, 60));
+        assertEquals(sim.hitAt.get(low.id), sim.hitAt.get(high.id), "same ring, same tick, whatever the height");
+        assertTrue(sim.hitAt.get(near.id) < sim.hitAt.get(low.id), "the ring reaches the inner target first");
     }
 
     // ------------------------------------------------------------------ army + sequence simulation
@@ -98,7 +144,7 @@ class ResonatorTest {
     @Test
     void fourPulsesKillTheWholeArmyOneTotemClassPerPulse() {
         Sim sim = new Sim(TestArmy.layout(1000, 1.5));
-        ResonatorSequence seq = sim.run(params(4, 40, 60, true, true, true));
+        ResonatorSequence seq = sim.run(params(4, 40, 60));
         assertArrayEquals(new int[] {223, 264, 263, 250}, seq.deathsPerPulse());
         assertArrayEquals(new int[] {1000, 777, 513, 250}, seq.targetsPerPulse());
         assertEquals(0, sim.alive());
@@ -113,7 +159,7 @@ class ResonatorTest {
     @Test
     void shortestIntervalStillLandsEveryPulse() {
         Sim sim = new Sim(TestArmy.layout(1000, 1.5));
-        ResonatorSequence seq = sim.run(params(4, 11, 60, true, true, true));
+        ResonatorSequence seq = sim.run(params(4, 11, 60));
         assertArrayEquals(new int[] {223, 264, 263, 250}, seq.deathsPerPulse());
         assertEquals(0, sim.alive());
         assertEquals(0, seq.totals()[3]);
@@ -123,7 +169,7 @@ class ResonatorTest {
     @Test
     void onePulsePopsOneTotem() {
         Sim sim = new Sim(TestArmy.layout(1000, 1.5));
-        ResonatorSequence seq = sim.run(params(1, 40, 60, true, true, true));
+        ResonatorSequence seq = sim.run(params(1, 40, 60));
         assertArrayEquals(new int[] {223}, seq.deathsPerPulse());
         assertEquals(777, sim.alive());
         assertEquals(1, sim.log.stream().filter(l -> l.startsWith("resonator #")).count());
@@ -132,7 +178,7 @@ class ResonatorTest {
     @Test
     void targetsOutsideTheRadiusAreSafeAndCapRespected() {
         Sim sim = new Sim(TestArmy.layout(400, 3.0)); // 20x20, 57 wide: corners outside radius 20
-        ResonatorSequence seq = sim.run(params(1, 40, 7, true, true, true, 20));
+        ResonatorSequence seq = sim.run(params(1, 40, 7, 20));
         int inside = (int) sim.targets.stream().filter(t -> Math.hypot(t.x - 0.5, t.z - 0.5) <= 20).count();
         assertEquals(inside, seq.targetsPerPulse()[0]);
         assertTrue(sim.maxHitsInOneTick <= 7);
@@ -141,13 +187,13 @@ class ResonatorTest {
     @Test
     void particlesAndSoundsFollowTheirSettings() {
         Sim off = new Sim(TestArmy.layout(10, 2));
-        off.run(new ResonatorSettings.Params(36, 1, 40, 1000, 60, true, true, true, 0.0, 0f));
+        off.run(new ResonatorSettings.Params(36, 1, 40, 1000, 60, 0.0, 0f));
         assertEquals(0, off.particles);
         assertEquals(0, off.sounds);
         Sim full = new Sim(TestArmy.layout(10, 2));
-        full.run(new ResonatorSettings.Params(36, 1, 40, 1000, 60, true, true, true, 1.0, 1f));
+        full.run(new ResonatorSettings.Params(36, 1, 40, 1000, 60, 1.0, 1f));
         Sim half = new Sim(TestArmy.layout(10, 2));
-        half.run(new ResonatorSettings.Params(36, 1, 40, 1000, 60, true, true, true, 0.5, 2f));
+        half.run(new ResonatorSettings.Params(36, 1, 40, 1000, 60, 0.5, 2f));
         assertTrue(full.particles > 0 && full.sounds > 0);
         assertTrue(half.particles < full.particles * 0.65 && half.particles > full.particles * 0.35,
                 half.particles + " vs " + full.particles);
@@ -178,16 +224,18 @@ class ResonatorTest {
         String t = wp.stream().map(HelpText.Line::plain).collect(Collectors.joining("\n"));
         assertTrue(t.contains("radius = 36"), t);
         assertTrue(t.contains("pulses = 1"), t);
+        assertTrue(t.contains("hits everyone under the circle (any height), including you"), t);
+        assertTrue(MenuWeapons.description("resonator").contains("including you"));
     }
 
     // ------------------------------------------------------------------ helpers
 
-    private static ResonatorSettings.Params params(int pulses, int interval, int cap, boolean players, boolean mobs, boolean team) {
-        return params(pulses, interval, cap, players, mobs, team, 36);
+    private static ResonatorSettings.Params params(int pulses, int interval, int cap) {
+        return params(pulses, interval, cap, 36);
     }
 
-    private static ResonatorSettings.Params params(int pulses, int interval, int cap, boolean players, boolean mobs, boolean team, double r) {
-        return new ResonatorSettings.Params(r, pulses, interval, 1000, cap, players, mobs, team, 1.0, 1f);
+    private static ResonatorSettings.Params params(int pulses, int interval, int cap, double r) {
+        return new ResonatorSettings.Params(r, pulses, interval, 1000, cap, 1.0, 1f);
     }
 
     /** Vanilla damage model of the test army: 20 HP, hurt cooldown 20 (blocks while > 10), totem pop = 1 HP. */
@@ -197,9 +245,16 @@ class ResonatorTest {
         int now, particles, sounds, maxHitsInOneTick, hitsThisTick, firstHitTick = -1, minGap = Integer.MAX_VALUE;
         double maxVolume;
         final Map<UUID, Integer> lastHit = new HashMap<>();
+        final Map<UUID, Integer> hitAt = new HashMap<>();
 
         Sim(List<TestArmy.Member> army) {
             for (TestArmy.Member m : army) targets.add(new Zombie(m.dx() + 0.5, 57, m.dz() + 0.5, m.totems()));
+        }
+
+        Zombie add(double x, double y, double z, int totems) {
+            Zombie zb = new Zombie(x, y, z, totems);
+            targets.add(zb);
+            return zb;
         }
 
         ResonatorSequence run(ResonatorSettings.Params p) {
@@ -229,9 +284,10 @@ class ResonatorTest {
         }
 
         @Override
-        public List<? extends Target> scan(double cx, double cz, double radius, double y0, double y1) {
+        public List<? extends Target> scan(double cx, double cz, double radius) {
+            // the platform hosts' rule: horizontal distance only, any height, nobody spared
             List<Zombie> out = new ArrayList<>();
-            for (Zombie t : targets) if (t.hp > 0 && Math.hypot(t.x - cx, t.z - cz) <= radius && t.y >= y0 && t.y <= y1) out.add(t);
+            for (Zombie t : targets) if (t.hp > 0 && ResonatorRules.underCircle(t.x, t.z, cx, cz, radius)) out.add(t);
             return out;
         }
 
@@ -283,6 +339,7 @@ class ResonatorTest {
             public Outcome hit() {
                 hitsThisTick++;
                 if (firstHitTick < 0) firstHitTick = now;
+                hitAt.putIfAbsent(id, now);
                 Integer last = lastHit.put(id, now);
                 if (last != null) minGap = Math.min(minGap, now - last);
                 double dmg = 1000;

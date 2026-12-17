@@ -6,6 +6,7 @@ import com.toprakeker.unstableweapons.common.menu.MenuHost.PlayerRef;
 import com.toprakeker.unstableweapons.common.menu.MenuHost.Result;
 import com.toprakeker.unstableweapons.common.menu.MenuHost.Spot;
 import com.toprakeker.unstableweapons.common.pattern.NukePattern;
+import com.toprakeker.unstableweapons.common.resonator.ResonatorSettings;
 import com.toprakeker.unstableweapons.common.rod.ArmedRod;
 import com.toprakeker.unstableweapons.common.rod.WeaponVariants;
 import com.toprakeker.unstableweapons.common.settings.SettingKey;
@@ -70,6 +71,9 @@ public final class MenuSession {
     /** Wither cannon per-rod radius / salvos (Wither Cannon 1.0.8 {@code give [radius] [shots]}); null = server setting. */
     private Integer witherRadius;
     private Integer witherShots;
+    /** Sonic Resonator per-rod radius / pulses ({@code radius=N pulses=N}); null = server setting. */
+    private Integer resRadius;
+    private Integer resPulses;
     private final Map<String, String> victims = new LinkedHashMap<>();
     private Spot spot = Spot.HERE;
     private String system;
@@ -275,6 +279,8 @@ public final class MenuSession {
             size = null;
             witherRadius = null;
             witherShots = null;
+            resRadius = null;
+            resPulses = null;
             victims.clear();
             spot = Spot.HERE;
         }
@@ -352,6 +358,10 @@ public final class MenuSession {
             sum.lore("Landing radius: " + (witherRadius == null ? fmt(systemWither("radius")) : witherRadius) + " blocks", "white");
             sum.lore("Salvos: " + (witherShots == null ? fmt(systemWither("shots")) : witherShots), "white");
         }
+        if (weapon.equals(ResonatorSettings.WEAPON)) {
+            sum.lore("Radius: " + (resRadius == null ? resSetting(ResonatorSettings.RADIUS) : resRadius) + " blocks", "white");
+            sum.lore("Pulses: " + (resPulses == null ? resSetting(ResonatorSettings.PULSES) : resPulses), "white");
+        }
         if (MenuWeapons.needsVictims(weapon)) {
             sum.wrap("Victims: " + (victims.isEmpty() ? "nobody yet" : String.join(", ", victims.values())), "white");
         }
@@ -403,6 +413,34 @@ public final class MenuSession {
             p.set(24, s, c -> witherShots = null);
             p.set(25, Icon.of("minecraft:lime_concrete", "More salvos").color("green").lore("+1 salvo").lore("Shift-click: +5 salvos"),
                     c -> witherShots = clampInt(curS + (c.shift() ? 5 : 1), 1, 100));
+        } else if (weapon.equals(ResonatorSettings.WEAPON)) {
+            // per rod, baked in as radius=N / pulses=N; limits and server values from the live resonator settings
+            int sysR = resSetting(ResonatorSettings.RADIUS);
+            int curR = resRadius == null ? sysR : resRadius;
+            int minR = resLimit(ResonatorSettings.RADIUS, false), maxR = resLimit(ResonatorSettings.RADIUS, true);
+            p.set(19, Icon.of("minecraft:red_concrete", "Smaller radius").color("red").lore("-1 block").lore("Shift-click: -10 blocks"),
+                    c -> resRadius = clampInt(curR - (c.shift() ? 10 : 1), minR, maxR));
+            Icon r = Icon.of("minecraft:echo_shard", "Radius: " + curR).color("gold").count(Math.min(64, curR))
+                    .lore(curR + " blocks, from " + minR + " to " + maxR)
+                    .lore("Hits everyone under the circle,", "gray").lore("at any height, including you.", "gray")
+                    .lore("Server setting: " + sysR, "dark_gray");
+            if (resRadius != null) r.lore("Click: back to the server setting", "yellow");
+            p.set(20, r, c -> resRadius = null);
+            p.set(21, Icon.of("minecraft:lime_concrete", "Bigger radius").color("green").lore("+1 block").lore("Shift-click: +10 blocks"),
+                    c -> resRadius = clampInt(curR + (c.shift() ? 10 : 1), minR, maxR));
+            int sysP = resSetting(ResonatorSettings.PULSES);
+            int curP = resPulses == null ? sysP : resPulses;
+            int minP = resLimit(ResonatorSettings.PULSES, false), maxP = resLimit(ResonatorSettings.PULSES, true);
+            p.set(23, Icon.of("minecraft:red_concrete", "Fewer pulses").color("red").lore("-1 pulse").lore("Shift-click: -5 pulses"),
+                    c -> resPulses = clampInt(curP - (c.shift() ? 5 : 1), minP, maxP));
+            Icon s = Icon.of("minecraft:sculk_shrieker", "Pulses: " + curP).color("gold").count(Math.min(64, curP))
+                    .lore("Sonic domes per strike, " + minP + " to " + maxP)
+                    .lore("Each pulse pops one totem;", "gray").lore("4 pulses wipe 3-totem targets.", "gray")
+                    .lore("Server setting: " + sysP, "dark_gray");
+            if (resPulses != null) s.lore("Click: back to the server setting", "yellow");
+            p.set(24, s, c -> resPulses = null);
+            p.set(25, Icon.of("minecraft:lime_concrete", "More pulses").color("green").lore("+1 pulse").lore("Shift-click: +5 pulses"),
+                    c -> resPulses = clampInt(curP + (c.shift() ? 5 : 1), minP, maxP));
         } else if (MenuWeapons.needsVictims(weapon)) {
             Icon v = Icon.of("minecraft:player_head", "Choose victims").color("gold");
             if (!victims.isEmpty()) v.head(victims.keySet().iterator().next());
@@ -440,6 +478,21 @@ public final class MenuSession {
         return s == null ? (key.equals("radius") ? 57 : 10) : s.getDouble(key);
     }
 
+    /** Live server value of a resonator key (the default when the system is missing). */
+    private int resSetting(String key) {
+        Settings s = host.system(ResonatorSettings.SYSTEM);
+        if (s != null && s.schema().get(key) != null) return (int) Math.round(s.getDouble(key));
+        SettingKey k = ResonatorSettings.schema().get(key);
+        return (int) Math.round(((Number) k.defaultValue()).doubleValue());
+    }
+
+    /** Limit of a resonator key from its schema (radius 2-96, pulses 1-10). */
+    private int resLimit(String key, boolean max) {
+        Settings s = host.system(ResonatorSettings.SYSTEM);
+        SettingKey k = s != null && s.schema().get(key) != null ? s.schema().get(key) : ResonatorSettings.schema().get(key);
+        return (int) Math.round(max ? k.max() : k.min());
+    }
+
     private static String fmt(double d) {
         return d == Math.rint(d) ? String.valueOf((long) d) : String.valueOf(d);
     }
@@ -472,6 +525,12 @@ public final class MenuSession {
             List<String> parts = new ArrayList<>();
             if (witherRadius != null) parts.add("radius=" + witherRadius);
             if (witherShots != null) parts.add("shots=" + witherShots);
+            ov = parts.isEmpty() ? null : String.join(" ", parts);
+        }
+        if (weapon != null && weapon.equals(ResonatorSettings.WEAPON)) {
+            List<String> parts = new ArrayList<>();
+            if (resRadius != null) parts.add(ResonatorSettings.RADIUS + "=" + resRadius);
+            if (resPulses != null) parts.add(ResonatorSettings.PULSES + "=" + resPulses);
             ov = parts.isEmpty() ? null : String.join(" ", parts);
         }
         return new GiveOrder(weapon, variant, amount, infinite, ov, vs, MenuWeapons.hasSpot(weapon == null ? "" : weapon) ? spot : null);

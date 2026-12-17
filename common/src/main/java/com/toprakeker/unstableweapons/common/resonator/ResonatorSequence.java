@@ -23,8 +23,9 @@ import java.util.Map;
  * age 24..31  DROP    the ring fires: a sonic-boom column falls to the ground with a dark/cyan dust + soul trail
  * age 32..46  SHRIEK  impact: block + sculk debris, shriek + warden roar, two mint shriek rings over the heads,
  *                     dark sculk spreading on the ground; the column stands for 6 ticks
- * age 47      PULSE 1 a squashed hemisphere of sonic booms + a ground ring expand at 1.8 blocks/tick; a target is
- *                     damaged when the shell reaches it, at most maxHitsPerTick per tick (the rest wait in order)
+ * age 47      PULSE 1 a squashed hemisphere of sonic booms + a ground ring expand at 1.8 blocks/tick; everyone under
+ *                     the circle (horizontal distance <= radius, any height, the shooter too) is damaged when the
+ *                     ring's horizontal front reaches it, at most maxHitsPerTick per tick (the rest wait in order)
  * +interval   PULSE k the ring re-fires the column (3 ticks) and another dome expands (pulses setting)
  * </pre>
  * A target is never hit twice within {@link #MIN_GAP} ticks (its hurt cooldown would swallow the hit), so every
@@ -336,7 +337,7 @@ public final class ResonatorSequence {
                 p(SCULK_BLOCK, cx, cy + 0.5, cz, 30, 2.5, 0.5, 2.5, 0.4);
                 sound(Sound.SHRIEK, cx, cy, cz, 10f, 0.8f);
             }
-            pl.pending = new ArrayList<>(host.scan(cx, cz, r, cy - 6, cy + 1 + (r + 3) * DOME_H));
+            pl.pending = new ArrayList<>(host.scan(cx, cz, r));
             pl.targets = pl.pending.size();
             pl.scanned = true;
         }
@@ -354,7 +355,7 @@ public final class ResonatorSequence {
                     pl.gone++;
                     continue;
                 }
-                if (last || ResonatorRules.shellDistance(e.x(), e.y(), e.z(), cx, cy, cz, DOME_H) <= rb) {
+                if (last || ResonatorRules.horizontalDistance(e.x(), e.z(), cx, cz) <= rb) {
                     it.remove();
                     queue.add(new Entry(e, pl));
                     pl.outstanding++;
