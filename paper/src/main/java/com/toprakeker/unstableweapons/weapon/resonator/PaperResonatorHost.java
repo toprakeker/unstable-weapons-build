@@ -101,18 +101,18 @@ final class PaperResonatorHost implements ResonatorHost {
     }
 
     @Override
-    public List<? extends Target> scan(double cx, double cz, double radius) {
-        // the whole column: everyone under the circle, at any height, the shooter and its team too
+    public List<? extends Target> scan(double cx, double cz, double radius, double ringY) {
+        // everyone under the ring: the circle, feet below the ring, down to the bottom; the shooter and its team too
         Scoreboard sb = Bukkit.getScoreboardManager().getMainScoreboard();
         Team team = shooter == null ? null : team(sb, shooter);
         BoundingBox column = new BoundingBox(cx - radius, ResonatorRules.COLUMN_MIN_Y, cz - radius,
-                cx + radius, ResonatorRules.COLUMN_MAX_Y, cz + radius);
+                cx + radius, ringY, cz + radius);
         List<Target> out = new ArrayList<>();
         for (Entity en : w.getNearbyEntities(column, en -> en instanceof LivingEntity)) {
             LivingEntity e = (LivingEntity) en;
             if (e.isDead() || !e.isValid()) continue;
             Location l = e.getLocation();
-            if (!ResonatorRules.underCircle(l.getX(), l.getZ(), cx, cz, radius)) continue;
+            if (!ResonatorRules.hits(l.getX(), l.getY(), l.getZ(), cx, cz, radius, ringY)) continue;
             boolean isShooter = e == shooter || (shooterId != null && shooterId.equals(e.getUniqueId()));
             Team t = team == null ? null : team(sb, e);
             boolean sameTeam = team != null && t != null && team.getName().equals(t.getName());

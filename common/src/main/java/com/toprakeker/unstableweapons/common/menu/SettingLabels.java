@@ -123,7 +123,7 @@ public final class SettingLabels {
         put("boss", "delay", "Boss delay", Unit.TICKS);
 
         String rs = "resonator";
-        put(rs, "radius", "Dome radius", Unit.BLOCKS, 2, "Hits everyone under the circle, at any height, including you.");
+        put(rs, "radius", "Dome radius", Unit.BLOCKS, 2, "Hits everyone under the ring, including you; above the ring you are safe.");
         put(rs, "pulses", "Pulses", Unit.NONE, 1, "Each pulse pops at most one totem: 4 pulses beat 3 totems.");
         put(rs, "pulseInterval", "Time between pulses", Unit.TICKS, 5, "11 ticks or more (hurt cooldown).");
         put(rs, "damage", "Damage per pulse", Unit.HP, 100, "sonic_boom damage: armor and Protection do not help.");

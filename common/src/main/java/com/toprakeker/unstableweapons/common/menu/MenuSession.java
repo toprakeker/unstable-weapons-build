@@ -445,7 +445,8 @@ public final class MenuSession {
                     c -> resRadius = clampInt(curR - (c.shift() ? 10 : 1), minR, maxR));
             Icon r = Icon.of("minecraft:echo_shard", "Radius: " + curR).color("gold").count(Math.min(64, curR))
                     .lore(curR + " blocks, from " + minR + " to " + maxR)
-                    .lore("Hits everyone under the circle,", "gray").lore("at any height, including you.", "gray")
+                    .lore("Hits everyone under the ring,", "gray").lore("including you;", "gray")
+                    .lore("above the ring you are safe.", "gray")
                     .lore("Server setting: " + sysR, "dark_gray");
             if (resRadius != null) r.lore("Click: back to the server setting", "yellow");
             p.set(20, r, c -> resRadius = null);

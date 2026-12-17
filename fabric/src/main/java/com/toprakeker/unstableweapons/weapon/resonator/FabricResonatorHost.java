@@ -93,11 +93,11 @@ final class FabricResonatorHost implements ResonatorHost {
     }
 
     @Override
-    public List<? extends Target> scan(double cx, double cz, double radius) {
-        // the whole column: everyone under the circle, at any height, the shooter and its team too
-        Box column = new Box(cx - radius, ResonatorRules.COLUMN_MIN_Y, cz - radius, cx + radius, ResonatorRules.COLUMN_MAX_Y, cz + radius);
+    public List<? extends Target> scan(double cx, double cz, double radius, double ringY) {
+        // everyone under the ring: the circle, feet below the ring, down to the bottom; the shooter and its team too
+        Box column = new Box(cx - radius, ResonatorRules.COLUMN_MIN_Y, cz - radius, cx + radius, ringY, cz + radius);
         List<LivingEntity> found = w.getEntitiesByClass(LivingEntity.class, column,
-                e -> e.isAlive() && ResonatorRules.underCircle(e.getX(), e.getZ(), cx, cz, radius));
+                e -> e.isAlive() && ResonatorRules.hits(e.getX(), e.getY(), e.getZ(), cx, cz, radius, ringY));
         AbstractTeam team = shooter == null ? null : shooter.getScoreboardTeam();
         List<Target> out = new ArrayList<>(found.size());
         for (LivingEntity e : found) {

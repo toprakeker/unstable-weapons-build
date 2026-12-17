@@ -89,11 +89,12 @@ public interface ResonatorHost {
     void sound(Sound s, double x, double y, double z, float volume, float pitch);
 
     /**
-     * Every living entity under the circle: horizontal distance to (cx, cz) at most {@code radius}, at any height
-     * ({@link ResonatorRules#COLUMN_MIN_Y} to {@link ResonatorRules#COLUMN_MAX_Y}). No selection: the shooter, its
-     * team, players and mobs alike (vanilla damage decides about creative / spectator players and armor stands).
+     * Every living entity under the ring: {@link ResonatorRules#hits} (horizontal distance to (cx, cz) at most
+     * {@code radius}, feet below {@code ringY}), from {@link ResonatorRules#COLUMN_MIN_Y} up to the ring. No selection:
+     * the shooter, its team, players and mobs alike (vanilla damage decides about creative / spectator players and
+     * armor stands).
      */
-    List<? extends Target> scan(double cx, double cz, double radius);
+    List<? extends Target> scan(double cx, double cz, double radius, double ringY);
 
     void log(String line);
 }

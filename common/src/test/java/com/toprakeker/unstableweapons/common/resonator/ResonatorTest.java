@@ -7,6 +7,7 @@ import com.toprakeker.unstableweapons.common.config.ArsenalConfig;
 import com.toprakeker.unstableweapons.common.config.ArsenalSchemas;
 import com.toprakeker.unstableweapons.common.menu.MenuWeapons;
 import com.toprakeker.unstableweapons.common.menu.SettingLabels;
+import com.toprakeker.unstableweapons.common.resonator.ResonatorHost.Kind;
 import com.toprakeker.unstableweapons.common.resonator.ResonatorHost.Outcome;
 import com.toprakeker.unstableweapons.common.settings.SettingKey;
 import com.toprakeker.unstableweapons.common.settings.Settings;
@@ -74,11 +75,20 @@ class ResonatorTest {
     }
 
     @Test
-    void everyoneUnderTheCircleAtAnyHeight() {
+    void everyoneUnderTheRingNobodyAboveIt() {
         assertTrue(ResonatorRules.underCircle(36.5, 0.5, 0.5, 0.5, 36), "exactly on the edge");
         assertFalse(ResonatorRules.underCircle(37.0, 0.5, 0.5, 0.5, 36), "just outside");
         assertEquals(5.0, ResonatorRules.horizontalDistance(3.5, 4.5, 0.5, 0.5), 1e-9);
-        assertTrue(ResonatorRules.COLUMN_MIN_Y <= -20_000_000 && ResonatorRules.COLUMN_MAX_Y >= 20_000_000, "the whole column");
+        assertTrue(ResonatorRules.COLUMN_MIN_Y <= -20_000_000, "down to the bottom of the world and below");
+        // the ring: 19 above the target block's top face; feet strictly below it are hit
+        assertEquals(76.0, ResonatorRules.ringY(57), 1e-9);
+        assertTrue(ResonatorRules.belowRing(75.99, 76), "just below the ring");
+        assertFalse(ResonatorRules.belowRing(76, 76), "standing on the ring's plane is safe");
+        assertFalse(ResonatorRules.belowRing(77, 76), "1 block above the ring is safe");
+        assertTrue(ResonatorRules.belowRing(-63, 76), "120 below the centre");
+        assertTrue(ResonatorRules.hits(10.5, 60, 0.5, 0.5, 0.5, 36, 76));
+        assertFalse(ResonatorRules.hits(10.5, 80, 0.5, 0.5, 0.5, 36, 76), "inside the circle but above the ring");
+        assertFalse(ResonatorRules.hits(40.5, 60, 0.5, 0.5, 0.5, 36, 76), "below the ring but outside the circle");
         // the shooter and its team are hit; they just get no attacker (vanilla friendly fire / pvp would spare them)
         assertFalse(ResonatorRules.blameShooter(true, true, false), "the shooter hits itself without an attacker");
         assertFalse(ResonatorRules.blameShooter(false, true, false), "a mob shooter too");
@@ -100,32 +110,82 @@ class ResonatorTest {
     }
 
     @Test
-    void theColumnReachesAnyHeightButNotPastTheRadius() {
+    void onlyTargetsBelowTheRingAreHit() {
+        double ring = ResonatorRules.ringY(57); // 76: the strike centre's top face is y 57
         Sim sim = new Sim(List.of());
-        Sim.Zombie high = sim.add(0.5, 57 + 120, 0.5, 0);        // 120 blocks above the centre
-        Sim.Zombie highEdge = sim.add(0.5 + 35.9, 57 + 120, 0.5, 0); // high, just inside
-        Sim.Zombie sky = sim.add(10.5, 2000, 0.5, 0);             // far above the build limit (elytra)
-        Sim.Zombie deep = sim.add(-10.5, -200, 0.5, 0);           // below the world bottom
-        Sim.Zombie outHigh = sim.add(0.5 + 36.2, 57 + 120, 0.5, 0); // just outside, high
-        Sim.Zombie outLow = sim.add(0.5, 57, 0.5 - 36.2, 0);      // just outside, on the ground
-        Sim.Zombie team = sim.add(3.5, 57, 0.5, 0);               // the shooter's teammate: no special case
+        Sim.Zombie above = sim.add(0.5, ring + 1, 0.5, 0);           // 1 block above the ring: safe
+        Sim.Zombie on = sim.add(1.5, ring, 0.5, 0);                  // feet on the ring's plane: safe
+        Sim.Zombie justBelow = sim.add(2.5, ring - 0.1, 0.5, 0);     // just below the ring: hit
+        Sim.Zombie high = sim.add(-2.5, 57 + 120, 0.5, 0);           // 120 blocks above the centre: safe
+        Sim.Zombie sky = sim.add(10.5, 2000, 0.5, 0);                // far above the build limit (elytra): safe
+        Sim.Zombie deep = sim.add(-10.5, 57 - 120, 0.5, 0);          // 120 blocks below the centre: hit
+        Sim.Zombie void_ = sim.add(-12.5, -200, 0.5, 0);             // below the world bottom: hit
+        Sim.Zombie edge = sim.add(0.5 + 35.9, ring - 1, 0.5, 0);     // just inside, flying under the ring: hit
+        Sim.Zombie outHigh = sim.add(0.5 + 36.2, ring - 1, 0.5, 0);  // just outside, under the ring height: safe
+        Sim.Zombie outLow = sim.add(0.5, 57, 0.5 - 36.2, 0);         // just outside, on the ground: safe
+        Sim.Zombie team = sim.add(3.5, 57, 0.5, 0);                  // the shooter's teammate: no special case
         ResonatorSequence seq = sim.run(params(1, 40, 60));
-        assertEquals(0, high.hp, "120 blocks above the centre is hit");
-        assertEquals(0, highEdge.hp);
-        assertEquals(0, sky.hp);
-        assertEquals(0, deep.hp);
+        assertEquals(ring, seq.ringY(), 1e-9, "the rule's ring is the sequence's ring");
+        assertEquals(20, above.hp, "1 block above the ring is safe");
+        assertEquals(20, on.hp, "standing on the ring's plane is safe");
+        assertEquals(0, justBelow.hp, "just below the ring is hit");
+        assertEquals(20, high.hp, "120 blocks above the centre is above the ring: safe");
+        assertEquals(20, sky.hp);
+        assertEquals(0, deep.hp, "120 blocks below the centre is hit");
+        assertEquals(0, void_.hp);
+        assertEquals(0, edge.hp);
         assertEquals(0, team.hp, "teammates are hit");
-        assertEquals(20, outHigh.hp, "outside the radius at any height is safe");
+        assertEquals(20, outHigh.hp, "outside the radius is safe");
         assertEquals(20, outLow.hp);
         assertArrayEquals(new int[] {5}, seq.targetsPerPulse());
+    }
+
+    @Test
+    void theShooterAboveTheRingIsSafeBelowItDies() {
+        double ring = ResonatorRules.ringY(57);
+        Sim sim = new Sim(TestArmy.layout(1000, 1.5));
+        Sim.Zombie shooterAbove = sim.add(0.5, ring + 1, 0.5, 1);    // the shooter on a pillar above the ring, 1 totem
+        Sim.Zombie mateUnder = sim.add(4.5, ring - 4, 0.5, 1);       // a teammate flying under the ring, 1 totem
+        ResonatorSequence seq = sim.run(params(4, 40, 60));
+        assertEquals(20, shooterAbove.hp, "above the ring: not even a totem pops");
+        assertEquals(1, shooterAbove.totems);
+        assertEquals(0, mateUnder.hp, "under the ring: hit like the army");
+        assertArrayEquals(new int[] {223, 265, 263, 250}, seq.deathsPerPulse(), "the army + the teammate in pulse 2");
+        assertArrayEquals(new int[] {1001, 778, 513, 250}, seq.targetsPerPulse());
+    }
+
+    @Test
+    void climbingAboveTheRingBeforeTheShellArrivesEscapes() {
+        double ring = ResonatorRules.ringY(57);
+        Sim sim = new Sim(List.of());
+        Sim.Zombie climber = sim.add(30.5, 57, 0.5, 0); // the shell reaches 30 blocks ~16 ticks after the dome starts
+        Sim.Zombie stays = sim.add(-30.5, 57, 0.5, 0);
+        sim.onTick = now -> {
+            if (now == ResonatorSequence.DOME0 + 2) climber.y = ring + 0.5; // scanned below, then pearls up
+        };
+        ResonatorSequence seq = sim.run(params(1, 40, 60));
+        assertEquals(20, climber.hp, "above the ring when the shell gets there: safe");
+        assertEquals(0, stays.hp);
+        assertArrayEquals(new int[] {2}, seq.targetsPerPulse(), "both were below the ring at the scan");
+        assertTrue(sim.log.stream().anyMatch(l -> l.contains("deaths 1,") && l.contains("above 1")), sim.log.toString());
+    }
+
+    @Test
+    void theChargeRingIsDrawnAtTheRuleRingY() {
+        Sim sim = new Sim(List.of());
+        ResonatorSequence seq = sim.run(params(1, 40, 60));
+        assertFalse(sim.cyanRingYs.isEmpty(), "the cyan charge ring was drawn");
+        for (double y : sim.cyanRingYs) assertEquals(ResonatorRules.ringY(57), y, 1e-9);
+        assertEquals(ResonatorRules.ringY(57), seq.ringY(), 1e-9);
+        assertEquals(ResonatorRules.RING_HEIGHT, ResonatorSequence.H);
     }
 
     @Test
     void theShellReachesTargetsByHorizontalDistanceOnly() {
         Sim sim = new Sim(List.of());
         Sim.Zombie low = sim.add(20.5, 57, 0.5, 0);
-        Sim.Zombie high = sim.add(20.5, 57 + 120, 0.5, 0);
-        Sim.Zombie near = sim.add(5.5, 57 + 60, 0.5, 0);
+        Sim.Zombie high = sim.add(20.5, 57 + 18, 0.5, 0); // just under the ring
+        Sim.Zombie near = sim.add(5.5, 57 + 10, 0.5, 0);
         sim.run(params(1, 40, 60));
         assertEquals(sim.hitAt.get(low.id), sim.hitAt.get(high.id), "same ring, same tick, whatever the height");
         assertTrue(sim.hitAt.get(near.id) < sim.hitAt.get(low.id), "the ring reaches the inner target first");
@@ -224,8 +284,9 @@ class ResonatorTest {
         String t = wp.stream().map(HelpText.Line::plain).collect(Collectors.joining("\n"));
         assertTrue(t.contains("radius = 36"), t);
         assertTrue(t.contains("pulses = 1"), t);
-        assertTrue(t.contains("hits everyone under the circle (any height), including you"), t);
+        assertTrue(t.contains("hits everyone under the ring, including you; above the ring you are safe"), t);
         assertTrue(MenuWeapons.description("resonator").contains("including you"));
+        assertTrue(MenuWeapons.description("resonator").contains("above the ring you are safe"));
     }
 
     // ------------------------------------------------------------------ helpers
@@ -246,6 +307,8 @@ class ResonatorTest {
         double maxVolume;
         final Map<UUID, Integer> lastHit = new HashMap<>();
         final Map<UUID, Integer> hitAt = new HashMap<>();
+        final List<Double> cyanRingYs = new ArrayList<>();
+        java.util.function.IntConsumer onTick = now -> { };
 
         Sim(List<TestArmy.Member> army) {
             for (TestArmy.Member m : army) targets.add(new Zombie(m.dx() + 0.5, 57, m.dz() + 0.5, m.totems()));
@@ -261,6 +324,7 @@ class ResonatorTest {
             ResonatorSequence seq = new ResonatorSequence(this, 0.5, 57, 0.5, p, 1);
             for (now = 0; now < 5000 && !seq.done(); now++) {
                 hitsThisTick = 0;
+                onTick.accept(now);
                 seq.tick();
                 maxHitsInOneTick = Math.max(maxHitsInOneTick, hitsThisTick);
             }
@@ -275,6 +339,7 @@ class ResonatorTest {
         @Override
         public void particle(Particle p, double x, double y, double z, int count, double dx, double dy, double dz, double speed) {
             particles += Math.max(1, count);
+            if (p.kind() == Kind.DUST && p.rgb() == ResonatorSequence.SCULK_CYAN && now < ResonatorSequence.CHARGE) cyanRingYs.add(y);
         }
 
         @Override
@@ -284,10 +349,10 @@ class ResonatorTest {
         }
 
         @Override
-        public List<? extends Target> scan(double cx, double cz, double radius) {
-            // the platform hosts' rule: horizontal distance only, any height, nobody spared
+        public List<? extends Target> scan(double cx, double cz, double radius, double ringY) {
+            // the platform hosts' rule: under the circle and feet below the ring, nobody spared
             List<Zombie> out = new ArrayList<>();
-            for (Zombie t : targets) if (t.hp > 0 && ResonatorRules.underCircle(t.x, t.z, cx, cz, radius)) out.add(t);
+            for (Zombie t : targets) if (t.hp > 0 && ResonatorRules.hits(t.x, t.y, t.z, cx, cz, radius, ringY)) out.add(t);
             return out;
         }
 
@@ -298,7 +363,8 @@ class ResonatorTest {
 
         final class Zombie implements Target {
             final UUID id = UUID.randomUUID();
-            final double x, y, z;
+            final double x, z;
+            double y;
             int totems;
             double hp = 20, lastDamage;
             int hurtAt = -100;

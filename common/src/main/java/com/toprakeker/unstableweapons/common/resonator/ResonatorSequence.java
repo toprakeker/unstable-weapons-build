@@ -18,14 +18,15 @@ import java.util.Map;
  * Sculk Burst, no shrieker", ResonatorColumn in sonic-proto Effects.java, commit 7c9f082), extended to several pulses.
  *
  * <pre>
- * age 0..23   CHARGE  cyan dust ring 19 blocks above the target, souls pulled to its centre, accelerating warden
+ * age 0..23   CHARGE  cyan dust ring 19 blocks above the target ({@link ResonatorRules#ringY}), souls pulled to its centre, accelerating warden
  *                     heartbeat (a ring of sonic booms on every beat), sonic charge sound
  * age 24..31  DROP    the ring fires: a sonic-boom column falls to the ground with a dark/cyan dust + soul trail
  * age 32..46  SHRIEK  impact: block + sculk debris, shriek + warden roar, two mint shriek rings over the heads,
  *                     dark sculk spreading on the ground; the column stands for 6 ticks
  * age 47      PULSE 1 a squashed hemisphere of sonic booms + a ground ring expand at 1.8 blocks/tick; everyone under
- *                     the circle (horizontal distance <= radius, any height, the shooter too) is damaged when the
- *                     ring's horizontal front reaches it, at most maxHitsPerTick per tick (the rest wait in order)
+ *                     the ring (horizontal distance <= radius, feet below the sky ring, the shooter too; see
+ *                     {@link ResonatorRules}) is damaged when the ring's horizontal front reaches it, at most
+ *                     maxHitsPerTick per tick (the rest wait in order); above the ring is safe
  * +interval   PULSE k the ring re-fires the column (3 ticks) and another dome expands (pulses setting)
  * </pre>
  * A target is never hit twice within {@link #MIN_GAP} ticks (its hurt cooldown would swallow the hit), so every
@@ -38,7 +39,9 @@ public final class ResonatorSequence {
     public static final int DOME0 = CHARGE + DROP + SHRIEK;
     /** Ticks between two hits on the same target (vanilla hurt cooldown is 10). */
     public static final int MIN_GAP = ResonatorSettings.MIN_INTERVAL;
-    public static final double H = 19, DOME_SPEED = 1.8, DOME_H = 0.85;
+    /** Ring height above the target: the hit rule's {@link ResonatorRules#RING_HEIGHT}, never a copy. */
+    public static final double H = ResonatorRules.RING_HEIGHT;
+    public static final double DOME_SPEED = 1.8, DOME_H = 0.85;
     public static final int HIT_FX_PER_TICK = 24;
 
     static final int SCULK_CYAN = 0x29DFEB, SCULK_TEAL = 0x0F7F86, SCULK_DARK = 0x062A31;
@@ -67,7 +70,7 @@ public final class ResonatorSequence {
         final int index, start;
         List<? extends Target> pending = new ArrayList<>();
         int domeEnd = -1, outstanding;
-        int targets, hits, deaths, survived, blocked, gone, firstHit = -1, lastHit = -1;
+        int targets, hits, deaths, survived, blocked, gone, above, firstHit = -1, lastHit = -1;
         boolean scanned, logged;
 
         Pulse(int index, int start) {
@@ -109,7 +112,7 @@ public final class ResonatorSequence {
         this.r = p.radius();
         this.id = id;
         this.ringR = Math.max(6, Math.min(12, r * 0.5));
-        this.sky = y + H;
+        this.sky = ResonatorRules.ringY(y);
         this.pulses = new Pulse[p.pulses()];
         for (int k = 0; k < pulses.length; k++) pulses[k] = new Pulse(k, DOME0 + k * p.interval());
         this.where = String.format(Locale.ROOT, "%d %d %d", (int) Math.floor(x), (int) Math.floor(y) - 1, (int) Math.floor(z));
@@ -117,6 +120,11 @@ public final class ResonatorSequence {
 
     public int id() {
         return id;
+    }
+
+    /** The y of the sky ring: drawn there, and only targets with their feet below it are hit. */
+    public double ringY() {
+        return sky;
     }
 
     public int age() {
@@ -337,7 +345,7 @@ public final class ResonatorSequence {
                 p(SCULK_BLOCK, cx, cy + 0.5, cz, 30, 2.5, 0.5, 2.5, 0.4);
                 sound(Sound.SHRIEK, cx, cy, cz, 10f, 0.8f);
             }
-            pl.pending = new ArrayList<>(host.scan(cx, cz, r));
+            pl.pending = new ArrayList<>(host.scan(cx, cz, r, sky));
             pl.targets = pl.pending.size();
             pl.scanned = true;
         }
@@ -353,6 +361,11 @@ public final class ResonatorSequence {
                 if (!e.valid()) {
                     it.remove();
                     pl.gone++;
+                    continue;
+                }
+                if (!ResonatorRules.belowRing(e.y(), sky)) { // climbed above the ring since the scan: safe
+                    it.remove();
+                    pl.above++;
                     continue;
                 }
                 if (last || ResonatorRules.horizontalDistance(e.x(), e.z(), cx, cz) <= rb) {
@@ -393,6 +406,12 @@ public final class ResonatorSequence {
                 it.remove();
                 pl.outstanding--;
                 pl.gone++;
+                continue;
+            }
+            if (!ResonatorRules.belowRing(t.y(), sky)) { // climbed above the ring while waiting: safe
+                it.remove();
+                pl.outstanding--;
+                pl.above++;
                 continue;
             }
             Integer last = lastHitAt.get(t.key());
@@ -459,8 +478,8 @@ public final class ResonatorSequence {
 
     private String pulseLine(Pulse pl) {
         return String.format(Locale.ROOT,
-                "resonator #%d pulse %d/%d at %s: targets %d, hits %d, deaths %d, survived %d, blocked %d, gone %d (hits from tick %d to %d)",
-                id, pl.index + 1, pulses.length, where, pl.targets, pl.hits, pl.deaths, pl.survived, pl.blocked, pl.gone,
+                "resonator #%d pulse %d/%d at %s: targets %d, hits %d, deaths %d, survived %d, blocked %d, gone %d, above %d (hits from tick %d to %d)",
+                id, pl.index + 1, pulses.length, where, pl.targets, pl.hits, pl.deaths, pl.survived, pl.blocked, pl.gone, pl.above,
                 pl.firstHit, pl.lastHit);
     }
 

@@ -46,7 +46,7 @@ public final class ResonatorSettings {
     /** The settings system (also used by the unit tests on its own). */
     public static SettingsSchema schema() {
         return new SettingsSchema(SYSTEM)
-                .add(SettingKey.integer(RADIUS, 36, 2, 96, "hits everyone under the circle (any height), including you"))
+                .add(SettingKey.integer(RADIUS, 36, 2, 96, "hits everyone under the ring, including you; above the ring you are safe"))
                 .add(SettingKey.integer(PULSES, 1, 1, MAX_PULSES, "sonic domes per strike (each pops at most one totem)"))
                 .add(SettingKey.integer(PULSE_INTERVAL, 40, MIN_INTERVAL, 200, "ticks between two pulses (11 or more)"))
                 .add(SettingKey.decimal(DAMAGE, 1000, 0, 1_000_000, "sonic_boom damage per pulse (HP), ignores armor"))

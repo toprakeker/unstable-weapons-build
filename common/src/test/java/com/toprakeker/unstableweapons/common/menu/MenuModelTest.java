@@ -234,6 +234,7 @@ class MenuModelTest {
         assertTrue(lore(r).contains("36 blocks, from 2 to 96"), lore(r));
         assertTrue(lore(r).contains("Server setting: 36"), lore(r));
         assertTrue(lore(r).contains("including you"), lore(r));
+        assertTrue(lore(r).contains("above the ring you are safe"), lore(r));
         assertFalse(lore(r).contains("back to the server setting"), "untouched: nothing to reset");
         Icon pu = icon(p, "Pulses: ");
         assertEquals("Pulses: 1", pu.name());
