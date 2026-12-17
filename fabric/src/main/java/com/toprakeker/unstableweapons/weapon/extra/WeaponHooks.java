@@ -26,10 +26,12 @@ public final class WeaponHooks {
         weapons.register(new NullTotemWeapon());
         weapons.register(new StasisTotemWeapon());
         weapons.register(new MagazineWeapon());
+        weapons.register(new com.toprakeker.unstableweapons.weapon.resonator.ResonatorWeapon());
     }
 
     /** Must run before RodHandler registers its UseItemCallback (the hook memory has to see the reel first). */
     public static void init() {
+        com.toprakeker.unstableweapons.weapon.resonator.Resonators.init(); // Sonic Resonator strikes
         UseItemCallback.EVENT.register((player, world, hand) -> {
             if (world.isClient() || !(player instanceof ServerPlayerEntity sp)) return ActionResult.PASS;
             return HookMemory.onUse(sp, hand);

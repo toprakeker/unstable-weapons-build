@@ -112,6 +112,8 @@ public final class ArsenalSchemas {
                 .alias("aimRange", "range")); // name of `range` up to 0.1.0 (rod code still asks for aimRange)
         // patterns agent: osc explosion power / damage, stab TNT budget
         com.toprakeker.unstableweapons.common.pattern.OscPatternSettings.register();
+        // Sonic Resonator (before WeaponSystems, which adds the durability key to every system)
+        com.toprakeker.unstableweapons.common.resonator.ResonatorSettings.register();
         // weapons agent: boss, thorns, nullTotem, mafia, magazine + extra keys (keep last: it fills in durability)
         com.toprakeker.unstableweapons.common.weapon.WeaponSystems.register();
     }

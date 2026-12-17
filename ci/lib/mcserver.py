@@ -216,7 +216,7 @@ def prepare_server(platform: str, sdir: Path, jars_dir: Path, view_distance: int
         "sync-chunk-writes": "false",
         "motd": "unstable-weapons-ci",
         "server-ip": "127.0.0.1",
-        "server-port": "25565",
+        "server-port": os.environ.get("UW_SERVER_PORT", "25565"),  # local runs next to other servers
         "enable-command-block": "true",
         "allow-flight": "true",
         "pause-when-empty-seconds": "-1",

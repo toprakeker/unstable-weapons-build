@@ -94,6 +94,7 @@ public final class OrbitalCommand {
         com.toprakeker.unstableweapons.menu.MenuCommands.register(root); // menu, give <targets> menu (chest GUI)
         root.then(settings());
         WeaponCommands.register(root); // magazine, debug fire, wolf summon/kill, thorns, nullTotem
+        com.toprakeker.unstableweapons.weapon.resonator.ResonatorCommands.register(root); // resonator stop, debug army
         root.then(wither());
         root.then(Commands.literal("reload").requires(OrbitalCommand::admin).executes(c -> {
             mod().configFile().load();

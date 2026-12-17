@@ -130,6 +130,15 @@ public final class Settings {
         if (overrides == null) return s;
         for (Map.Entry<String, ?> e : overrides.entrySet()) {
             SettingKey k = schema.get(e.getKey());
+            if (k == null && e.getKey() != null) {
+                // Paper stores item overrides as NamespacedKeys, which are lower case: "flightticks" = "flightTicks"
+                for (SettingKey c : schema.keys()) {
+                    if (c.path().equalsIgnoreCase(e.getKey())) {
+                        k = c;
+                        break;
+                    }
+                }
+            }
             if (k == null || e.getValue() == null) continue;
             try {
                 s.values.put(k.path(), k.parse(String.valueOf(e.getValue())));

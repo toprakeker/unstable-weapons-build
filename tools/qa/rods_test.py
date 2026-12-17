@@ -540,14 +540,15 @@ def t_commands(c):
 
 
 def t_weapons(c):
-    """Every rod weapon fires through the unstable mode at its own bobber (wither, wolf, stasis, boss, thorns, nuke)."""
+    """Every rod weapon fires through the unstable mode at its own bobber (wither, wolf, stasis, boss, thorns, nuke, resonator)."""
     r, s = c.r, c.s
     prep(c)
     s.send("difficulty easy")
     have = set()
     cases = [("nuke", "nuke 1 nuke.size=1"), ("wither", "wither 1 shots=1 radius=12"), ("wolf", "wolf 1 amount=3"),
-             ("stasis", "stasis"), ("boss", "boss 1 amount=1"), ("thorns", f"thorns {P} 1"), ("mafia", "mafia 1")]
-    spots = [(12, 12), (-12, 12), (12, -12), (-12, -12), (0, 14), (14, 0), (-14, 0)]
+             ("stasis", "stasis"), ("boss", "boss 1 amount=1"), ("thorns", f"thorns {P} 1"), ("mafia", "mafia 1"),
+             ("resonator", "resonator 1 radius=4")]
+    spots = [(12, 12), (-12, 12), (12, -12), (-12, -12), (0, 14), (14, 0), (-14, 0), (0, -14)]
     for (wid, args), (x, z) in zip(cases, spots):
         s.send(f"clear {P}")
         time.sleep(0.6)  # console commands run after the player's packets of the same tick: clear first, then give

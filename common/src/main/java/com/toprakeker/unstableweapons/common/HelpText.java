@@ -67,6 +67,7 @@ public final class HelpText {
             case "stab" -> "stab star 3";
             case "wither" -> "wither scatter";
             case "boss" -> "boss warden";
+            case "resonator" -> "resonator 1 pulses=4";
             case "stasis" -> "stasis ~ ~ ~";
             case "stasistotem" -> "stasisTotem ~ ~ ~";
             case "thorns" -> "thorns <victim>";
@@ -105,11 +106,19 @@ public final class HelpText {
             out.add(Line.of(Seg.of("Get a weapon: ", "yellow"),
                     Seg.cmd("/orbital give <player> <weapon> [variant] [amount]", "aqua")));
             int room = MAX_LINES - 3; // header, syntax line, footer
-            int n = 0;
-            for (String id : weaponIds) {
-                if (n++ >= room) break;
-                String ex = "/orbital give " + who(v) + " " + giveExample(id);
-                out.add(Line.of(Seg.of("  ", "gray"), Seg.cmd(ex, "white")));
+            // one example per line; two per line once the weapons no longer fit
+            int perLine = weaponIds.size() > room ? 2 : 1;
+            List<Seg> segs = new ArrayList<>();
+            int lines = 0;
+            for (int i = 0; i < weaponIds.size() && lines < room; i++) {
+                String ex = "/orbital give " + who(v) + " " + giveExample(weaponIds.get(i));
+                segs.add(Seg.of(segs.isEmpty() ? "  " : "  |  ", "gray"));
+                segs.add(Seg.cmd(ex, "white"));
+                if (segs.size() / 2 == perLine || i == weaponIds.size() - 1) {
+                    out.add(new Line(new ArrayList<>(segs)));
+                    segs.clear();
+                    lines++;
+                }
             }
             out.add(footer(1));
             return out;

@@ -8,7 +8,7 @@ import java.util.List;
 public final class MenuWeapons {
 
     /** Picker order; weapons registered later (not listed) follow in registry order. */
-    public static final List<String> ORDER = List.of("nuke", "stab", "wither", "wolf", "railgun", "boss", "mafia",
+    public static final List<String> ORDER = List.of("nuke", "stab", "wither", "wolf", "railgun", "boss", "resonator", "mafia",
             "thorns", "stasis", "stasistotem", "nulltotem", "magazine");
 
     private MenuWeapons() {
@@ -30,6 +30,7 @@ public final class MenuWeapons {
             case "wolf" -> "Orbital Wolves";
             case "railgun" -> "Railgun";
             case "boss" -> "Boss Cannon";
+            case "resonator" -> "Sonic Resonator";
             case "mafia" -> "Mafia Rod";
             case "thorns" -> "Thorns Machine";
             case "stasis" -> "Stasis Rod";
@@ -48,6 +49,7 @@ public final class MenuWeapons {
             case "wolf" -> "minecraft:bone";
             case "railgun" -> "minecraft:crossbow";
             case "boss" -> "minecraft:warden_spawn_egg";
+            case "resonator" -> "minecraft:sculk_shrieker";
             case "mafia" -> "minecraft:lead";
             case "thorns" -> "minecraft:cactus";
             case "stasis" -> "minecraft:ender_pearl";
@@ -66,6 +68,7 @@ public final class MenuWeapons {
             case "wolf" -> "Drops a pack of strong wolves on the target.";
             case "railgun" -> "A crossbow that fires a burst of fast arrows.";
             case "boss" -> "Spawns bosses at the target.";
+            case "resonator" -> "A sonic dome hits everything around the target: ignores armor, pops one totem per pulse.";
             case "mafia" -> "Hook a player, reel: they fall into the void.";
             case "thorns" -> "Hurts the chosen players from anywhere.";
             case "stasis" -> "Teleports you to a saved spot.";

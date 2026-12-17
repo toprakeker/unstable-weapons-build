@@ -1,0 +1,190 @@
+package com.toprakeker.unstableweapons.weapon.resonator;
+
+import com.toprakeker.unstableweapons.UnstableWeaponsPlugin;
+import com.toprakeker.unstableweapons.common.resonator.ResonatorHost;
+import com.toprakeker.unstableweapons.common.resonator.ResonatorRules;
+import com.toprakeker.unstableweapons.common.resonator.ResonatorSettings;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.SoundCategory;
+import org.bukkit.Vibration;
+import org.bukkit.World;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.damage.DamageType;
+import org.bukkit.entity.ArmorStand;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.EntityEquipment;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.scoreboard.Scoreboard;
+import org.bukkit.scoreboard.Team;
+import org.bukkit.util.BoundingBox;
+
+/** Paper side of a Sonic Resonator strike: particles / sounds, targets, sonic_boom damage (DamageType.SONIC_BOOM). */
+final class PaperResonatorHost implements ResonatorHost {
+
+    private record Spec(org.bukkit.Particle type, Object data) {
+    }
+
+    private final World w;
+    private final Entity shooter;
+    private final UUID shooterId;
+    private final ResonatorSettings.Params p;
+    private final BlockData ground;
+    private final Map<Particle, Spec> cache = new HashMap<>();
+
+    PaperResonatorHost(World w, double x, double y, double z, Entity shooter, ResonatorSettings.Params p) {
+        this.w = w;
+        this.shooter = shooter;
+        this.shooterId = shooter == null ? null : shooter.getUniqueId();
+        this.p = p;
+        BlockData g = w.getBlockAt((int) Math.floor(x), (int) Math.floor(y - 0.5), (int) Math.floor(z)).getBlockData();
+        this.ground = g.getMaterial().isAir() ? Material.GRASS_BLOCK.createBlockData() : g;
+    }
+
+    private Spec spec(Particle pe) {
+        return cache.computeIfAbsent(pe, k -> switch (k.kind()) {
+            case SONIC_BOOM -> new Spec(org.bukkit.Particle.SONIC_BOOM, null);
+            case SCULK_SOUL -> new Spec(org.bukkit.Particle.SCULK_SOUL, null);
+            case SCULK_CHARGE_POP -> new Spec(org.bukkit.Particle.SCULK_CHARGE_POP, null);
+            case EXPLOSION -> new Spec(org.bukkit.Particle.EXPLOSION, null);
+            case EXPLOSION_EMITTER -> new Spec(org.bukkit.Particle.EXPLOSION_EMITTER, null);
+            case SCULK_CHARGE -> new Spec(org.bukkit.Particle.SCULK_CHARGE, 0f);
+            case BLOCK_GROUND -> new Spec(org.bukkit.Particle.BLOCK, ground);
+            case BLOCK_SCULK -> new Spec(org.bukkit.Particle.BLOCK, Material.SCULK.createBlockData());
+            case PILLAR_GROUND -> new Spec(org.bukkit.Particle.DUST_PILLAR, ground);
+            case DUST -> new Spec(org.bukkit.Particle.DUST, new org.bukkit.Particle.DustOptions(Color.fromRGB(k.rgb()), k.scale()));
+            case DUST_FADE -> new Spec(org.bukkit.Particle.DUST_COLOR_TRANSITION,
+                    new org.bukkit.Particle.DustTransition(Color.fromRGB(k.rgb()), Color.fromRGB(k.rgb2()), k.scale()));
+            case FLASH -> new Spec(org.bukkit.Particle.FLASH, Color.fromARGB(0xFF000000 | k.rgb()));
+            case SHRIEK -> new Spec(org.bukkit.Particle.SHRIEK, k.data());
+            case VIBRATION -> new Spec(org.bukkit.Particle.VIBRATION, new Vibration(
+                    new Vibration.Destination.BlockDestination(new Location(w, k.tx(), k.ty(), k.tz())), k.data()));
+        });
+    }
+
+    @Override
+    public void particle(Particle pe, double x, double y, double z, int count, double dx, double dy, double dz, double speed) {
+        Spec s = spec(pe);
+        w.spawnParticle(s.type(), x, y, z, count, dx, dy, dz, speed, s.data(), true);
+    }
+
+    @Override
+    public void sound(Sound s, double x, double y, double z, float volume, float pitch) {
+        org.bukkit.Sound e = switch (s) {
+            case HEARTBEAT -> org.bukkit.Sound.ENTITY_WARDEN_HEARTBEAT;
+            case SONIC_CHARGE -> org.bukkit.Sound.ENTITY_WARDEN_SONIC_CHARGE;
+            case SONIC_BOOM -> org.bukkit.Sound.ENTITY_WARDEN_SONIC_BOOM;
+            case SHRIEK -> org.bukkit.Sound.BLOCK_SCULK_SHRIEKER_SHRIEK;
+            case ROAR -> org.bukkit.Sound.ENTITY_WARDEN_ROAR;
+            case CATALYST_BLOOM -> org.bukkit.Sound.BLOCK_SCULK_CATALYST_BLOOM;
+            case SCULK_SPREAD -> org.bukkit.Sound.BLOCK_SCULK_SPREAD;
+            case EXPLODE -> org.bukkit.Sound.ENTITY_GENERIC_EXPLODE;
+        };
+        w.playSound(new Location(w, x, y, z), e, SoundCategory.PLAYERS, volume, pitch);
+    }
+
+    private static Team team(Scoreboard sb, Entity e) {
+        try {
+            return sb.getEntityTeam(e);
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+    }
+
+    @Override
+    public List<? extends Target> scan(double cx, double cz, double radius, double y0, double y1) {
+        Scoreboard sb = Bukkit.getScoreboardManager().getMainScoreboard();
+        Team team = shooter == null ? null : team(sb, shooter);
+        double r2 = radius * radius;
+        BoundingBox box = new BoundingBox(cx - radius, y0, cz - radius, cx + radius, y1, cz + radius);
+        List<Target> out = new ArrayList<>();
+        for (Entity en : w.getNearbyEntities(box, en -> en instanceof LivingEntity)) {
+            LivingEntity e = (LivingEntity) en;
+            if (e.isDead() || !e.isValid()) continue;
+            Location l = e.getLocation();
+            if (sq(l.getX() - cx) + sq(l.getZ() - cz) > r2) continue;
+            boolean isPlayer = e instanceof Player;
+            boolean cs = isPlayer && (((Player) e).getGameMode() == GameMode.CREATIVE || ((Player) e).getGameMode() == GameMode.SPECTATOR);
+            boolean isShooter = e == shooter || (shooterId != null && shooterId.equals(e.getUniqueId()));
+            Team t = team == null ? null : team(sb, e);
+            boolean sameTeam = team != null && t != null && team.getName().equals(t.getName());
+            if (ResonatorRules.eligible(isPlayer, cs, e instanceof ArmorStand, isShooter, sameTeam, p)) out.add(new Hit(e));
+        }
+        return out;
+    }
+
+    private static double sq(double v) {
+        return v * v;
+    }
+
+    @Override
+    public void log(String line) {
+        UnstableWeaponsPlugin.get().getLogger().info(line);
+    }
+
+    private static int totems(LivingEntity e) {
+        EntityEquipment eq = e.getEquipment();
+        if (eq == null) return 0;
+        int n = 0;
+        for (ItemStack it : new ItemStack[] {eq.getItemInMainHand(), eq.getItemInOffHand()}) {
+            if (it != null && it.getType() == Material.TOTEM_OF_UNDYING) n += it.getAmount();
+        }
+        return n;
+    }
+
+    private final class Hit implements Target {
+        final LivingEntity e;
+
+        Hit(LivingEntity e) {
+            this.e = e;
+        }
+
+        @Override
+        public boolean valid() {
+            return e.isValid() && !e.isDead() && e.getWorld().equals(w);
+        }
+
+        @Override
+        public double x() {
+            return e.getLocation().getX();
+        }
+
+        @Override
+        public double y() {
+            return e.getLocation().getY();
+        }
+
+        @Override
+        public double z() {
+            return e.getLocation().getZ();
+        }
+
+        @Override
+        public Object key() {
+            return e.getUniqueId();
+        }
+
+        @Override
+        public Outcome hit() {
+            DamageSource.Builder b = DamageSource.builder(DamageType.SONIC_BOOM);
+            if (shooter != null && shooter.isValid()) b = b.withCausingEntity(shooter).withDirectEntity(shooter);
+            double hb = e.getHealth();
+            int tb = totems(e);
+            int nb = e.getNoDamageTicks();
+            e.damage(p.damage(), b.build());
+            if (e.isDead() || e.getHealth() <= 0) return Outcome.DEATH;
+            return totems(e) < tb || e.getHealth() < hb || e.getNoDamageTicks() > nb ? Outcome.SURVIVED : Outcome.BLOCKED;
+        }
+    }
+}
