@@ -178,7 +178,7 @@ final class PaperResonatorHost implements ResonatorHost {
             int tb = totems(e);
             int nb = e.getNoDamageTicks();
             e.damage(p.damage(), b.build());
-            if (e.isDead() || e.getHealth() <= 0) return Outcome.DEATH;
+            if (e.isDead() || e.getHealth() <= 0 || !e.isValid()) return Outcome.DEATH;
             return totems(e) < tb || e.getHealth() < hb || e.getNoDamageTicks() > nb ? Outcome.SURVIVED : Outcome.BLOCKED;
         }
     }

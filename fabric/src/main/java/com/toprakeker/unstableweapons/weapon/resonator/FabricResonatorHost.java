@@ -150,7 +150,8 @@ final class FabricResonatorHost implements ResonatorHost {
         public Outcome hit() {
             Entity attacker = blame && shooter != null && !shooter.isRemoved() ? shooter : null;
             boolean applied = e.damage(w, w.getDamageSources().sonicBoom(attacker), (float) p.damage());
-            if (!e.isAlive()) return Outcome.DEATH;
+            // a Carpet fake player is reset to full health and disconnected inside its death: removed = died
+            if (!e.isAlive() || e.isRemoved()) return Outcome.DEATH;
             return applied ? Outcome.SURVIVED : Outcome.BLOCKED;
         }
     }
