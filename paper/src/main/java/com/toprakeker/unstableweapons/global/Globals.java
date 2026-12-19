@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.global;
 
+import com.toprakeker.unstableweapons.compat.Compat;
 import com.toprakeker.unstableweapons.UnstableWeaponsPlugin;
 import com.toprakeker.unstableweapons.common.global.GlobalKeys;
 import com.toprakeker.unstableweapons.common.settings.Settings;
@@ -50,9 +51,11 @@ public final class Globals {
     @SuppressWarnings({"deprecation", "removal"})
     public static void apply(World w) {
         boolean vanish = global().getBool(GlobalKeys.PEARL_DISAPPEAR);
-        Boolean now = w.getGameRuleValue(GameRule.ENDER_PEARLS_VANISH_ON_DEATH);
+        GameRule<Boolean> rule = Compat.pearlsVanishRule();
+        if (rule == null) return; // 1.20.1: no such game rule, pearls always vanish
+        Boolean now = w.getGameRuleValue(rule);
         if (now == null || now != vanish) {
-            w.setGameRule(GameRule.ENDER_PEARLS_VANISH_ON_DEATH, vanish);
+            w.setGameRule(rule, vanish);
             UnstableWeaponsPlugin.get().getLogger().info("pearl.disappear: ender_pearls_vanish_on_death = " + vanish
                     + " in " + w.getName());
         }

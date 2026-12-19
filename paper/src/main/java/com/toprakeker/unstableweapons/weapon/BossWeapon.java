@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.weapon;
 
+import com.toprakeker.unstableweapons.compat.Compat;
 import com.toprakeker.unstableweapons.common.settings.Settings;
 import com.toprakeker.unstableweapons.common.weapon.BossTypes;
 import com.toprakeker.unstableweapons.common.weapon.WeaponInfo;
@@ -8,7 +9,6 @@ import java.util.concurrent.ThreadLocalRandom;
 import org.bukkit.Difficulty;
 import org.bukkit.Location;
 import org.bukkit.World;
-import org.bukkit.entity.Creaking;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Warden;
@@ -37,16 +37,17 @@ public final class BossWeapon implements Weapon {
         int amount = s.getInt("amount");
         Class<? extends Mob> cls = switch (type) {
             case "wither" -> Wither.class;
-            case "creaking" -> Creaking.class;
+            case "creaking" -> Compat.entityClass("Creaking", Mob.class); // 1.21.4+
             default -> Warden.class;
         };
+        if (cls == null) return FireResult.fail(type + " does not exist on this Minecraft version");
         double[] p = BossTypes.spawnPoint(req.x(), req.y(), req.z());
         World world = req.world();
         ThreadLocalRandom rng = ThreadLocalRandom.current();
         int spawned = 0;
         for (int i = 0; i < amount; i++) {
             Location at = new Location(world, p[0], p[1], p[2], rng.nextFloat() * 360f, 0f);
-            Entity e = world.spawn(at, cls, m -> {
+            Entity e = Compat.spawn(world, at, cls, m -> {
                 m.setRemoveWhenFarAway(false);
                 m.addScoreboardTag(WeaponKeys.BOSS_TAG);
             });

@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.rod;
 
+import com.toprakeker.unstableweapons.compat.Compat;
 import com.toprakeker.unstableweapons.UnstableWeaponsPlugin;
 import com.toprakeker.unstableweapons.common.ArsenalIds;
 import com.toprakeker.unstableweapons.common.rod.RodUseGate;
@@ -73,7 +74,7 @@ public final class RodHandler implements Listener {
         // and stayed (infinite / uses left) ignores the rest of a held press (no arrival time on Paper: handling
         // time, see RodUseGate). Only the states a click causes count (not a fish biting, the bobber hitting something).
         if (CLICK_STATES.contains(event.getState()) && !GATE.accept(uuid, Bukkit.getCurrentTick(),
-                System.nanoTime() / 1_000_000L, 1000.0 / Math.max(0.1, Bukkit.getServerTickManager().getTickRate()))) {
+                System.nanoTime() / 1_000_000L, 1000.0 / Math.max(0.1, Compat.tickRate()))) {
             event.setCancelled(true);
             return;
         }

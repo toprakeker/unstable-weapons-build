@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.weapon;
 
+import com.toprakeker.unstableweapons.compat.Compat;
 import com.toprakeker.unstableweapons.UnstableWeaponsPlugin;
 import com.toprakeker.unstableweapons.common.settings.Settings;
 import com.toprakeker.unstableweapons.common.weapon.UuidList;
@@ -14,7 +15,7 @@ import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 import org.bukkit.Location;
 import org.bukkit.World;
-import org.bukkit.entity.BreezeWindCharge;
+import org.bukkit.entity.Fireball;
 import org.bukkit.entity.Entity;
 import org.bukkit.util.Vector;
 
@@ -63,11 +64,13 @@ public final class NullTotemWeapon implements Weapon {
     }
 
     static int windCharges(World world, double x, double z, int count) {
+        Class<? extends Fireball> type = Compat.entityClass("BreezeWindCharge", Fireball.class); // 1.20.5+
+        if (type == null) return 0;
         double y = world.getMinHeight() - 1;
         int n = 0;
         for (double[] o : VoidRule.windChargeOffsets(count, ThreadLocalRandom.current())) {
-            BreezeWindCharge c = world.spawn(new Location(world, x + o[0], y, z + o[2]), BreezeWindCharge.class, wc -> {
-                wc.setAcceleration(new Vector(0, 0, 0));
+            Fireball c = Compat.spawn(world, new Location(world, x + o[0], y, z + o[2]), type, wc -> {
+                Compat.stopAcceleration(wc);
                 wc.setVelocity(new Vector(0, VoidRule.WIND_CHARGE_VY, 0));
                 wc.addScoreboardTag(WeaponKeys.NULL_CHARGE_TAG);
             });

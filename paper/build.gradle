@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'com.toprakeker.unstableweapons'
-version = '0.1.0'
+version = '0.2.0'
 
 java {
     toolchain { languageVersion = JavaLanguageVersion.of(21) }
@@ -14,16 +14,22 @@ tasks.withType(JavaCompile).configureEach { it.options.release = 21 }
 repositories {
     mavenCentral()
     maven { url = 'https://repo.papermc.io/repository/maven-public/' }
+    maven { url = 'https://libraries.minecraft.net/' }
 }
 
-// Pure-Java code shared with the Fabric mod (patterns, settings, config schema, geometry) and its unit tests
+// Pure-Java code shared with the Fabric mod (patterns, settings, config schema, geometry) and its unit tests.
+// main compiles against the oldest supported Paper (1.20.1); modern holds the few classes that need newer API and is
+// only loaded by compat/Compat on servers that have it (both end up in the same jar).
 sourceSets {
     main { java { srcDir '../common/src/main/java' } }
+    modern { compileClasspath += sourceSets.main.output }
     test { java { srcDir '../common/src/test/java' } }
 }
 
 dependencies {
-    compileOnly 'io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT'
+    compileOnly 'io.papermc.paper:paper-api:1.20.1-R0.1-SNAPSHOT'
+    compileOnly 'com.mojang:brigadier:1.0.18'
+    modernCompileOnly 'io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT'
     testImplementation 'io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT' // brigadier for the settings tree tests
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
@@ -33,6 +39,8 @@ dependencies {
 processResources {
     filesMatching('plugin.yml') { expand 'version': project.version }
 }
+
+jar { from sourceSets.modern.output }
 
 base { archivesName = 'unstableweapons-paper' }
 

@@ -1,10 +1,10 @@
 name: UnstableWeapons
 version: '${version}'
 main: com.toprakeker.unstableweapons.UnstableWeaponsPlugin
-api-version: '1.21'
+api-version: '1.20'
 author: Toprak Eker
 description: Orbital weapons on fishing rods and commands (Tovek Orbital Strike + Orbital Wither Cannon). CC BY-NC-SA 4.0.
-# /orbital and /oconfig are Brigadier commands registered in code (LifecycleEvents.COMMANDS)
+# /orbital and /oconfig are Brigadier trees registered in code (Paper's command API on 1.20.6+, Bukkit commands before)
 permissions:
   unstableweapons.admin:
     description: Op-level /orbital branches and /oconfig

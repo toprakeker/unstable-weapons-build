@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.weapon.resonator;
 
+import com.toprakeker.unstableweapons.compat.Compat;
 import com.toprakeker.unstableweapons.UnstableWeaponsPlugin;
 import com.toprakeker.unstableweapons.common.resonator.ResonatorHost;
 import com.toprakeker.unstableweapons.common.resonator.ResonatorRules;
@@ -17,8 +18,6 @@ import org.bukkit.SoundCategory;
 import org.bukkit.Vibration;
 import org.bukkit.World;
 import org.bukkit.block.data.BlockData;
-import org.bukkit.damage.DamageSource;
-import org.bukkit.damage.DamageType;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -52,29 +51,34 @@ final class PaperResonatorHost implements ResonatorHost {
 
     private Spec spec(Particle pe) {
         return cache.computeIfAbsent(pe, k -> switch (k.kind()) {
-            case SONIC_BOOM -> new Spec(org.bukkit.Particle.SONIC_BOOM, null);
-            case SCULK_SOUL -> new Spec(org.bukkit.Particle.SCULK_SOUL, null);
-            case SCULK_CHARGE_POP -> new Spec(org.bukkit.Particle.SCULK_CHARGE_POP, null);
-            case EXPLOSION -> new Spec(org.bukkit.Particle.EXPLOSION, null);
-            case EXPLOSION_EMITTER -> new Spec(org.bukkit.Particle.EXPLOSION_EMITTER, null);
-            case SCULK_CHARGE -> new Spec(org.bukkit.Particle.SCULK_CHARGE, 0f);
-            case BLOCK_GROUND -> new Spec(org.bukkit.Particle.BLOCK, ground);
-            case BLOCK_SCULK -> new Spec(org.bukkit.Particle.BLOCK, Material.SCULK.createBlockData());
-            case PILLAR_GROUND -> new Spec(org.bukkit.Particle.DUST_PILLAR, ground);
-            case DUST -> new Spec(org.bukkit.Particle.DUST, new org.bukkit.Particle.DustOptions(Color.fromRGB(k.rgb()), k.scale()));
-            case DUST_FADE -> new Spec(org.bukkit.Particle.DUST_COLOR_TRANSITION,
-                    new org.bukkit.Particle.DustTransition(Color.fromRGB(k.rgb()), Color.fromRGB(k.rgb2()), k.scale()));
-            case FLASH -> new Spec(org.bukkit.Particle.FLASH, Color.fromARGB(0xFF000000 | k.rgb()));
-            case SHRIEK -> new Spec(org.bukkit.Particle.SHRIEK, k.data());
-            case VIBRATION -> new Spec(org.bukkit.Particle.VIBRATION, new Vibration(
-                    new Vibration.Destination.BlockDestination(new Location(w, k.tx(), k.ty(), k.tz())), k.data()));
+            case SONIC_BOOM -> spec(null, "SONIC_BOOM");
+            case SCULK_SOUL -> spec(null, "SCULK_SOUL");
+            case SCULK_CHARGE_POP -> spec(null, "SCULK_CHARGE_POP");
+            case EXPLOSION -> spec(null, "EXPLOSION", "EXPLOSION_LARGE"); // particle names before 1.20.5 second
+            case EXPLOSION_EMITTER -> spec(null, "EXPLOSION_EMITTER", "EXPLOSION_HUGE");
+            case SCULK_CHARGE -> spec(0f, "SCULK_CHARGE");
+            case BLOCK_GROUND -> spec(ground, "BLOCK", "BLOCK_CRACK");
+            case BLOCK_SCULK -> spec(Material.SCULK.createBlockData(), "BLOCK", "BLOCK_CRACK");
+            case PILLAR_GROUND -> spec(ground, "DUST_PILLAR", "BLOCK_CRACK"); // dust pillar: 1.20.5+
+            case DUST -> spec(new org.bukkit.Particle.DustOptions(Color.fromRGB(k.rgb()), k.scale()), "DUST", "REDSTONE");
+            case DUST_FADE -> spec(new org.bukkit.Particle.DustTransition(Color.fromRGB(k.rgb()), Color.fromRGB(k.rgb2()),
+                    k.scale()), "DUST_COLOR_TRANSITION");
+            case FLASH -> spec(Color.fromARGB(0xFF000000 | k.rgb()), "FLASH"); // coloured since 1.21.9
+            case SHRIEK -> spec(k.data(), "SHRIEK");
+            case VIBRATION -> spec(new Vibration(
+                    new Vibration.Destination.BlockDestination(new Location(w, k.tx(), k.ty(), k.tz())), k.data()), "VIBRATION");
         });
+    }
+
+    private static Spec spec(Object data, String... names) {
+        org.bukkit.Particle type = Compat.particle(names);
+        return type == null ? null : new Spec(type, Compat.particleData(type, data));
     }
 
     @Override
     public void particle(Particle pe, double x, double y, double z, int count, double dx, double dy, double dz, double speed) {
         Spec s = spec(pe);
-        w.spawnParticle(s.type(), x, y, z, count, dx, dy, dz, speed, s.data(), true);
+        if (s != null) w.spawnParticle(s.type(), x, y, z, count, dx, dy, dz, speed, s.data(), true);
     }
 
     @Override
@@ -172,13 +176,14 @@ final class PaperResonatorHost implements ResonatorHost {
 
         @Override
         public Outcome hit() {
-            DamageSource.Builder b = DamageSource.builder(DamageType.SONIC_BOOM);
-            if (blame && shooter != null && shooter.isValid()) b = b.withCausingEntity(shooter).withDirectEntity(shooter);
             double hb = e.getHealth();
             int db = e instanceof Player pl ? pl.getStatistic(org.bukkit.Statistic.DEATHS) : 0;
             int tb = totems(e);
             int nb = e.getNoDamageTicks();
-            e.damage(p.damage(), b.build());
+            Entity by = blame && shooter != null && shooter.isValid() ? shooter : null;
+            if (Compat.damage() != null) Compat.damage().sonicBoom(e, p.damage(), by);
+            else if (by != null) e.damage(p.damage(), by); // before 1.20.4: no sonic_boom damage type
+            else e.damage(p.damage());
             if (e.isDead() || e.getHealth() <= 0 || !e.isValid()) return Outcome.DEATH;
             if (e instanceof Player pl && pl.getStatistic(org.bukkit.Statistic.DEATHS) > db) return Outcome.DEATH;
             return totems(e) < tb || e.getHealth() < hb || e.getNoDamageTicks() > nb ? Outcome.SURVIVED : Outcome.BLOCKED;

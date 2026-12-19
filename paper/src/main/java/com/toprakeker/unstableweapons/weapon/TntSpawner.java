@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.weapon;
 
+import com.toprakeker.unstableweapons.compat.Compat;
 import com.toprakeker.unstableweapons.UnstableWeaponsPlugin;
 import com.toprakeker.unstableweapons.common.pattern.OscPatternSettings;
 import com.toprakeker.unstableweapons.common.pattern.StabColumn;
@@ -65,7 +66,7 @@ public final class TntSpawner {
 
     private static TNTPrimed one(World world, int x, int y, int z, TntSpawn s, String tag, List<String> extraTags,
                                  StrikeAudit audit, int index) {
-        TNTPrimed tnt = world.spawn(new Location(world, x + 0.5 + s.dx(), y + s.dy(), z + 0.5 + s.dz()), TNTPrimed.class, t -> {
+        TNTPrimed tnt = Compat.spawn(world, new Location(world, x + 0.5 + s.dx(), y + s.dy(), z + 0.5 + s.dz()), TNTPrimed.class, t -> {
             t.setFuseTicks(s.fuse());
             t.setVelocity(new Vector(s.vx(), s.vy(), s.vz()));
             if (tag != null) t.addScoreboardTag(tag);
@@ -144,7 +145,7 @@ public final class TntSpawner {
             if (!world.isChunkLoaded(bx >> 4, bz >> 4)) return 0;
             for (int i = 0; i < col.perBlock(); i++) {
                 // vanilla constructor velocity (the small hop) is kept: it lifts the blast under a standing player's feet
-                world.spawn(new Location(world, x, y, z), TNTPrimed.class, t -> {
+                Compat.spawn(world, new Location(world, x, y, z), TNTPrimed.class, t -> {
                     t.setFuseTicks(0);
                     t.addScoreboardTag(tag);
                     tag(t, extraTags);

@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.global;
 
+import com.toprakeker.unstableweapons.compat.Compat;
 import com.toprakeker.unstableweapons.UnstableWeaponsPlugin;
 import com.toprakeker.unstableweapons.common.global.GlobalKeys;
 import com.toprakeker.unstableweapons.core.ArsenalState;
@@ -39,10 +40,11 @@ public final class ImmortalityService {
         return s != null && s.contains(p.getUniqueId().toString());
     }
 
-    @SuppressWarnings("UnstableApiUsage")
     private static boolean protector(ItemStack s) {
         if (s == null || s.getType().isAir()) return false;
-        return s.hasData(io.papermc.paper.datacomponent.DataComponentTypes.DEATH_PROTECTION);
+        // death_protection component (1.21.4+ API); before that only totems of undying save a player
+        return Compat.components() != null ? Compat.components().deathProtection(s)
+                : s.getType() == org.bukkit.Material.TOTEM_OF_UNDYING;
     }
 
     public static boolean holdsTotem(Player p) {

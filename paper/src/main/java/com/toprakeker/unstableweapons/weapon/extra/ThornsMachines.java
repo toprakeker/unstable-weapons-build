@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.weapon.extra;
 
+import com.toprakeker.unstableweapons.compat.Compat;
 import com.toprakeker.unstableweapons.common.settings.Settings;
 import com.toprakeker.unstableweapons.common.weapon.ThornsSchedule;
 import java.util.ArrayList;
@@ -10,8 +11,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
-import org.bukkit.damage.DamageSource;
-import org.bukkit.damage.DamageType;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 
@@ -75,14 +74,13 @@ public final class ThornsMachines {
                         m.targets.remove(id);
                         continue;
                     }
-                    DamageSource src = attacker != null
-                            ? DamageSource.builder(DamageType.THORNS).withCausingEntity(attacker).withDirectEntity(attacker).build()
-                            : DamageSource.builder(DamageType.MAGIC).build();
                     float dmg = ThornsSchedule.damage(m.min, m.max, ThreadLocalRandom.current().nextDouble());
                     le.setNoDamageTicks(0);
                     double before = le.getHealth();
                     org.bukkit.util.Vector vel = le.getVelocity();
-                    le.damage(dmg, src);
+                    if (Compat.damage() != null) Compat.damage().thorns(le, dmg, attacker);
+                    else if (attacker != null) le.damage(dmg, attacker); // before 1.20.4: no thorns damage type
+                    else le.damage(dmg);
                     if (!le.isDead()) pull(le, attacker, vel);
                     if (le.getHealth() < before || le.isDead()) {
                         m.hits++;

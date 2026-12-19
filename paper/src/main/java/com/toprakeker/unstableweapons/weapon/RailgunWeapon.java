@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.weapon;
 
+import com.toprakeker.unstableweapons.compat.Compat;
 import com.toprakeker.unstableweapons.common.ArsenalIds;
 import com.toprakeker.unstableweapons.common.settings.Settings;
 import com.toprakeker.unstableweapons.common.weapon.BuiltinWeapons;
@@ -59,7 +60,7 @@ public final class RailgunWeapon implements Weapon {
         ThreadLocalRandom rng = ThreadLocalRandom.current();
         for (int i = 0; i < amount; i++) {
             Vector dir = new Vector(dirs[i][0], dirs[i][1], dirs[i][2]);
-            world.spawn(from, Arrow.class, a -> {
+            Compat.spawn(world, from, Arrow.class, a -> {
                 if (shooter instanceof ProjectileSource ps) a.setShooter(ps);
                 a.addScoreboardTag(ArsenalIds.RAILGUN_TAG);
                 a.setDamage(damage);

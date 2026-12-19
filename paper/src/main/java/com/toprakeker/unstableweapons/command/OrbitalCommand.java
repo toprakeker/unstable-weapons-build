@@ -24,11 +24,6 @@ import com.toprakeker.unstableweapons.weapon.FireRequest;
 import com.toprakeker.unstableweapons.weapon.FireResult;
 import com.toprakeker.unstableweapons.weapon.Weapon;
 import com.toprakeker.unstableweapons.weapon.WitherCannonWeapon;
-import io.papermc.paper.command.brigadier.CommandSourceStack;
-import io.papermc.paper.command.brigadier.Commands;
-import io.papermc.paper.command.brigadier.argument.ArgumentTypes;
-import io.papermc.paper.command.brigadier.argument.resolvers.BlockPositionResolver;
-import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSelectorArgumentResolver;
 import io.papermc.paper.math.BlockPosition;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -45,7 +40,7 @@ import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.persistence.PersistentDataType;
 
 /**
- * The /orbital tree on Paper (Brigadier through LifecycleEvents.COMMANDS), same grammar as Fabric:
+ * The /orbital tree on Paper (one Brigadier tree, registered by a CommandPlatform), same grammar as Fabric:
  * [help [&lt;page&gt;|&lt;weapon&gt;]] | strike &lt;pos&gt; &lt;weapon&gt; [variant] | strike crosshair &lt;weapon&gt; [variant]
  * | give &lt;targets&gt; &lt;weapon&gt; [variant] [amount] [infinite] [key=value ...] | link &lt;weapon&gt; [variant] | link stasis [&lt;pos&gt;] | settings systems &lt;system&gt; ... | wither stop | reload | recipes
  * | craft &lt;nuke|stab&gt; | permissions auth &lt;player&gt; &lt;seconds&gt;. Add branches in {@link #build}.
@@ -59,29 +54,29 @@ public final class OrbitalCommand {
         return UnstableWeaponsPlugin.get();
     }
 
-    private static boolean admin(CommandSourceStack s) {
+    private static boolean admin(CommandSource s) {
         return Permissions.isAdmin(s);
     }
 
-    private static boolean user(CommandSourceStack s) {
+    private static boolean user(CommandSource s) {
         return mod().permissions().canUse(s);
     }
 
-    static SuggestionProvider<CommandSourceStack> options(java.util.function.Supplier<List<String>> values) {
+    static SuggestionProvider<CommandSource> options(java.util.function.Supplier<List<String>> values) {
         return (c, b) -> SettingsCommands.suggestMatching(values.get(), b);
     }
 
-    private static final SuggestionProvider<CommandSourceStack> WEAPONS = options(() -> mod().weapons().ids());
+    private static final SuggestionProvider<CommandSource> WEAPONS = options(() -> mod().weapons().ids());
 
-    private static Player player(CommandSourceStack src) {
+    private static Player player(CommandSource src) {
         return src.getExecutor() instanceof Player p ? p : src.getSender() instanceof Player p2 ? p2 : null;
     }
 
-    public static LiteralArgumentBuilder<CommandSourceStack> build() {
-        LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("orbital");
+    public static LiteralArgumentBuilder<CommandSource> build() {
+        LiteralArgumentBuilder<CommandSource> root = Cmd.literal("orbital");
         root.executes(c -> bare(c.getSource()));
-        root.then(Commands.literal("help").executes(c -> help(c.getSource(), "1"))
-                .then(Commands.argument("topic", StringArgumentType.word())
+        root.then(Cmd.literal("help").executes(c -> help(c.getSource(), "1"))
+                .then(Cmd.argument("topic", StringArgumentType.word())
                         .suggests((c, b) -> {
                             List<String> topics = new java.util.ArrayList<>();
                             for (int i = 1; i <= HelpText.PAGES; i++) topics.add(String.valueOf(i));
@@ -96,18 +91,18 @@ public final class OrbitalCommand {
         WeaponCommands.register(root); // magazine, debug fire, wolf summon/kill, thorns, nullTotem
         com.toprakeker.unstableweapons.weapon.resonator.ResonatorCommands.register(root); // resonator stop, debug army
         root.then(wither());
-        root.then(Commands.literal("reload").requires(OrbitalCommand::admin).executes(c -> {
+        root.then(Cmd.literal("reload").requires(OrbitalCommand::admin).executes(c -> {
             mod().configFile().load();
             return Msg.ok(c.getSource().getSender(), "config.yml reloaded");
         }));
-        root.then(Commands.literal("recipes").executes(c -> recipes(c.getSource())));
-        root.then(Commands.literal("craft").then(Commands.argument("weapon", StringArgumentType.word())
+        root.then(Cmd.literal("recipes").executes(c -> recipes(c.getSource())));
+        root.then(Cmd.literal("craft").then(Cmd.argument("weapon", StringArgumentType.word())
                 .suggests(options(() -> List.of("nuke", "stab")))
                 .executes(c -> craft(c.getSource(), StringArgumentType.getString(c, "weapon")))));
-        root.then(Commands.literal("permissions").requires(OrbitalCommand::admin)
-                .then(Commands.literal("auth").then(Commands.argument("player", StringArgumentType.word())
+        root.then(Cmd.literal("permissions").requires(OrbitalCommand::admin)
+                .then(Cmd.literal("auth").then(Cmd.argument("player", StringArgumentType.word())
                         .suggests(options(() -> Bukkit.getOnlinePlayers().stream().map(Player::getName).toList()))
-                        .then(Commands.argument("seconds", IntegerArgumentType.integer(1)).executes(c -> {
+                        .then(Cmd.argument("seconds", IntegerArgumentType.integer(1)).executes(c -> {
                             String name = StringArgumentType.getString(c, "player");
                             int seconds = IntegerArgumentType.getInteger(c, "seconds");
                             mod().permissions().grant(name, seconds);
@@ -118,20 +113,20 @@ public final class OrbitalCommand {
 
     // ---------------------------------------------------------------- strike
 
-    private static LiteralArgumentBuilder<CommandSourceStack> strike() {
-        return Commands.literal("strike").requires(OrbitalCommand::user)
-                .then(Commands.literal("crosshair").then(Commands.argument("weapon", StringArgumentType.word())
+    private static LiteralArgumentBuilder<CommandSource> strike() {
+        return Cmd.literal("strike").requires(OrbitalCommand::user)
+                .then(Cmd.literal("crosshair").then(Cmd.argument("weapon", StringArgumentType.word())
                         .suggests(WEAPONS).executes(c -> crosshair(c, null))
-                        .then(Commands.argument("variant", StringArgumentType.word()).suggests(RodCommands.VARIANTS)
+                        .then(Cmd.argument("variant", StringArgumentType.word()).suggests(RodCommands.VARIANTS)
                                 .executes(c -> crosshair(c, StringArgumentType.getString(c, "variant"))))))
-                .then(Commands.argument("pos", ArgumentTypes.blockPosition()).requires(OrbitalCommand::admin)
-                        .then(Commands.argument("weapon", StringArgumentType.word()).suggests(WEAPONS)
+                .then(Cmd.argument("pos", Args.blockPosition()).requires(OrbitalCommand::admin)
+                        .then(Cmd.argument("weapon", StringArgumentType.word()).suggests(WEAPONS)
                                 .executes(c -> strikeAt(c, null))
-                                .then(Commands.argument("variant", StringArgumentType.word()).suggests(RodCommands.VARIANTS)
+                                .then(Cmd.argument("variant", StringArgumentType.word()).suggests(RodCommands.VARIANTS)
                                         .executes(c -> strikeAt(c, StringArgumentType.getString(c, "variant"))))));
     }
 
-    private static int crosshair(CommandContext<CommandSourceStack> c, String variant) {
+    private static int crosshair(CommandContext<CommandSource> c, String variant) {
         Player p = player(c.getSource());
         if (p == null) return Msg.fail(c.getSource().getSender(), "A player is required to run this command here");
         Block target = Targeting.lookedAtBlock(p);
@@ -139,8 +134,8 @@ public final class OrbitalCommand {
         return strike(c, target, variant);
     }
 
-    private static int strikeAt(CommandContext<CommandSourceStack> c, String variant) throws CommandSyntaxException {
-        BlockPosition pos = c.getArgument("pos", BlockPositionResolver.class).resolve(c.getSource());
+    private static int strikeAt(CommandContext<CommandSource> c, String variant) throws CommandSyntaxException {
+        BlockPosition pos = Args.blockPosition(c, "pos");
         World world = c.getSource().getLocation().getWorld();
         return strike(c, world.getBlockAt(pos.blockX(), pos.blockY(), pos.blockZ()), variant);
     }
@@ -151,43 +146,43 @@ public final class OrbitalCommand {
      * {@code /orbital wither give [targets] [amount] [radius] [shots] | fire <x y z> [radius] [shots] | reload | stop}:
      * the /withercannon commands of Orbital Wither Cannon 1.0.8 with the same arguments (0 = the server setting).
      */
-    private static LiteralArgumentBuilder<CommandSourceStack> wither() {
-        return Commands.literal("wither").requires(OrbitalCommand::admin)
-                .then(Commands.literal("give")
+    private static LiteralArgumentBuilder<CommandSource> wither() {
+        return Cmd.literal("wither").requires(OrbitalCommand::admin)
+                .then(Cmd.literal("give")
                         .executes(c -> c.getSource().getExecutor() instanceof Player p
                                 ? witherGive(c, List.of(p), 1, 0, 0)
                                 : Msg.fail(c.getSource().getSender(), "Give a player name from the console."))
-                        .then(Commands.argument("targets", ArgumentTypes.players())
+                        .then(Cmd.argument("targets", Args.players())
                                 .executes(c -> witherGive(c, players(c), 1, 0, 0))
-                                .then(Commands.argument("amount", IntegerArgumentType.integer(1, 64))
+                                .then(Cmd.argument("amount", IntegerArgumentType.integer(1, 64))
                                         .executes(c -> witherGive(c, players(c), IntegerArgumentType.getInteger(c, "amount"), 0, 0))
-                                        .then(Commands.argument("radius", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0, 200))
+                                        .then(Cmd.argument("radius", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0, 200))
                                                 .executes(c -> witherGive(c, players(c), IntegerArgumentType.getInteger(c, "amount"),
                                                         com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c, "radius"), 0))
-                                                .then(Commands.argument("shots", IntegerArgumentType.integer(0, 100))
+                                                .then(Cmd.argument("shots", IntegerArgumentType.integer(0, 100))
                                                         .executes(c -> witherGive(c, players(c), IntegerArgumentType.getInteger(c, "amount"),
                                                                 com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c, "radius"),
                                                                 IntegerArgumentType.getInteger(c, "shots"))))))))
-                .then(Commands.literal("fire")
-                        .then(Commands.argument("pos", ArgumentTypes.finePosition())
+                .then(Cmd.literal("fire")
+                        .then(Cmd.argument("pos", Args.finePosition())
                                 .executes(c -> witherFire(c, 0, 0))
-                                .then(Commands.argument("radius", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0, 200))
+                                .then(Cmd.argument("radius", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0, 200))
                                         .executes(c -> witherFire(c, com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c, "radius"), 0))
-                                        .then(Commands.argument("shots", IntegerArgumentType.integer(0, 100))
+                                        .then(Cmd.argument("shots", IntegerArgumentType.integer(0, 100))
                                                 .executes(c -> witherFire(c, com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c, "radius"),
                                                         IntegerArgumentType.getInteger(c, "shots")))))))
-                .then(Commands.literal("reload").executes(c -> {
+                .then(Cmd.literal("reload").executes(c -> {
                     mod().configFile().load();
                     return Msg.ok(c.getSource().getSender(), "config.yml reloaded");
                 }))
-                .then(Commands.literal("stop").executes(c -> {
+                .then(Cmd.literal("stop").executes(c -> {
                     int n = ((WitherCannonWeapon) mod().weapons().get("wither")).stopAll();
                     return Msg.ok(c.getSource().getSender(), "Stopped " + n + " wither cannon strike(s)");
                 }));
     }
 
-    private static List<Player> players(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        return c.getArgument("targets", PlayerSelectorArgumentResolver.class).resolve(c.getSource());
+    private static List<Player> players(CommandContext<CommandSource> c) throws CommandSyntaxException {
+        return Args.players(c, "targets");
     }
 
     /** radius=R shots=S overrides as Wither Cannon 1.0.8 stored them on the rod: 0 = the server value, 4-200. */
@@ -198,7 +193,7 @@ public final class OrbitalCommand {
         return "radius=" + r + " shots=" + s;
     }
 
-    private static int witherGive(CommandContext<CommandSourceStack> c, List<Player> targets, int amount, double radius,
+    private static int witherGive(CommandContext<CommandSource> c, List<Player> targets, int amount, double radius,
                                   int shots) {
         var sender = c.getSource().getSender();
         Weapon w = mod().weapons().get("wither");
@@ -207,10 +202,9 @@ public final class OrbitalCommand {
         return r.ok() ? Msg.ok(sender, r.message()) : Msg.fail(sender, r.message());
     }
 
-    private static int witherFire(CommandContext<CommandSourceStack> c, double radius, int shots) throws CommandSyntaxException {
+    private static int witherFire(CommandContext<CommandSource> c, double radius, int shots) throws CommandSyntaxException {
         var sender = c.getSource().getSender();
-        io.papermc.paper.math.FinePosition pos = c.getArgument("pos",
-                io.papermc.paper.command.brigadier.argument.resolvers.FinePositionResolver.class).resolve(c.getSource());
+        io.papermc.paper.math.FinePosition pos = Args.finePosition(c, "pos");
         World world = c.getSource().getLocation().getWorld();
         Weapon w = mod().weapons().get("wither");
         Map<String, String> parsed = new LinkedHashMap<>();
@@ -229,7 +223,7 @@ public final class OrbitalCommand {
         return Msg.ok(sender, "wither cannon fired at " + point + " (" + r.message() + ")");
     }
 
-    private static int strike(CommandContext<CommandSourceStack> c, Block target, String variantWord) {
+    private static int strike(CommandContext<CommandSource> c, Block target, String variantWord) {
         var sender = c.getSource().getSender();
         Weapon w = mod().weapons().get(StringArgumentType.getString(c, "weapon"));
         if (w == null) return Msg.fail(sender, "Unknown weapon! Use one of: " + String.join(", ", mod().weapons().ids()));
@@ -251,12 +245,12 @@ public final class OrbitalCommand {
     // ---------------------------------------------------------------- help
 
     /** Bare {@code /orbital}: the chest menu for players (menu.Menus), help page 1 for the console. */
-    static int bare(CommandSourceStack src) {
+    static int bare(CommandSource src) {
         return com.toprakeker.unstableweapons.menu.MenuCommands.open(src);
     }
 
     /** {@code /orbital help [<page>|<weapon>]}. */
-    public static int help(CommandSourceStack src, String topic) {
+    public static int help(CommandSource src, String topic) {
         var sender = src.getSender();
         Player p = player(src);
         HelpText.Viewer v = new HelpText.Viewer(p == null ? null : p.getName(), admin(src), user(src));
@@ -313,13 +307,13 @@ public final class OrbitalCommand {
 
     // ---------------------------------------------------------------- settings
 
-    private static LiteralArgumentBuilder<CommandSourceStack> settings() {
-        LiteralArgumentBuilder<CommandSourceStack> systems = Commands.literal("systems").executes(c -> {
+    private static LiteralArgumentBuilder<CommandSource> settings() {
+        LiteralArgumentBuilder<CommandSource> systems = Cmd.literal("systems").executes(c -> {
             Msg.FEEDBACK.info(c.getSource(), "Systems: " + String.join(", ", ArsenalSchemas.SYSTEMS.keySet()));
             return 1;
         });
         for (SettingsSchema schema : ArsenalSchemas.SYSTEMS.values()) {
-            LiteralArgumentBuilder<CommandSourceStack> sys = Commands.literal(schema.id());
+            LiteralArgumentBuilder<CommandSource> sys = Cmd.literal(schema.id());
             sys.executes(c -> {
                 for (String line : mod().config().system(schema.id()).describe()) Msg.FEEDBACK.info(c.getSource(), line);
                 return 1;
@@ -329,12 +323,12 @@ public final class OrbitalCommand {
             WeaponCommands.extendSystem(schema.id(), sys); // wolf effects list|add|remove
             systems.then(sys);
         }
-        return Commands.literal("settings").requires(OrbitalCommand::user).then(systems);
+        return Cmd.literal("settings").requires(OrbitalCommand::user).then(systems);
     }
 
     // ---------------------------------------------------------------- crafting
 
-    private static int recipes(CommandSourceStack src) {
+    private static int recipes(CommandSource src) {
         Settings g = mod().config().global();
         Msg.ok(src.getSender(), "=== Orbital Strike Crafting Recipes ===");
         Msg.ok(src.getSender(), "Nuke Shot: " + Recipe.describe(Recipe.parse(g.getString("recipe.nuke"))) + "  (/orbital craft nuke)");
@@ -342,7 +336,7 @@ public final class OrbitalCommand {
         return 1;
     }
 
-    private static int craft(CommandSourceStack src, String weaponId) {
+    private static int craft(CommandSource src, String weaponId) {
         String id = weaponId.toLowerCase(Locale.ROOT);
         var sender = src.getSender();
         if (!id.equals("nuke") && !id.equals("stab")) return Msg.fail(sender, "Invalid payload!");

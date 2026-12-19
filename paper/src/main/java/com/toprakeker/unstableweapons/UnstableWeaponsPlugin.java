@@ -24,7 +24,9 @@ import com.toprakeker.unstableweapons.weapon.WeaponRegistry;
 import com.toprakeker.unstableweapons.weapon.WitherCannonWeapon;
 import com.toprakeker.unstableweapons.weapon.WolfWeapon;
 import com.toprakeker.unstableweapons.weapon.wither.WitherCannonAccess;
-import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
+import com.toprakeker.unstableweapons.command.BukkitCommands;
+import com.toprakeker.unstableweapons.command.CommandPlatform;
+import com.toprakeker.unstableweapons.compat.Compat;
 import java.util.List;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -102,10 +104,11 @@ public final class UnstableWeaponsPlugin extends JavaPlugin {
             for (RodMode m : rodModes.all()) m.tick();
         }, 1L, 1L);
         Bukkit.getScheduler().runTaskTimer(this, state::flush, 20L, 20L);
-        getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
-            event.registrar().register(OrbitalCommand.build().build(), "Unstable Weapons orbital weapons", List.of());
-            event.registrar().register(OConfigCommand.build().build(), "Unstable Weapons global config", List.of());
-        });
+        CommandPlatform commands = Compat.brigadierCommands()
+                ? Compat.modern("PaperCommands", CommandPlatform.class) : new BukkitCommands();
+        commands.register(this, List.of(
+                new CommandPlatform.Tree(OrbitalCommand.build().build(), "Unstable Weapons orbital weapons"),
+                new CommandPlatform.Tree(OConfigCommand.build().build(), "Unstable Weapons global config")));
         com.toprakeker.unstableweapons.debug.TraceRecorder.enableIfRequested(this);
         CombatListener.cleanOrphans();
         rodModes.all().forEach(RodMode::onEnable);

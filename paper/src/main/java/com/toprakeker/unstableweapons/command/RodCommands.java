@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.command;
 
+import com.toprakeker.unstableweapons.compat.Compat;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
@@ -25,11 +26,6 @@ import com.toprakeker.unstableweapons.rod.RodItems;
 import com.toprakeker.unstableweapons.rod.UnstableRodMode;
 import com.toprakeker.unstableweapons.weapon.FireResult;
 import com.toprakeker.unstableweapons.weapon.Weapon;
-import io.papermc.paper.command.brigadier.CommandSourceStack;
-import io.papermc.paper.command.brigadier.Commands;
-import io.papermc.paper.command.brigadier.argument.ArgumentTypes;
-import io.papermc.paper.command.brigadier.argument.resolvers.BlockPositionResolver;
-import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSelectorArgumentResolver;
 import io.papermc.paper.math.BlockPosition;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -67,43 +63,43 @@ public final class RodCommands {
         return UnstableWeaponsPlugin.get();
     }
 
-    private static boolean admin(CommandSourceStack s) {
+    private static boolean admin(CommandSource s) {
         return Permissions.isAdmin(s);
     }
 
-    private static boolean user(CommandSourceStack s) {
+    private static boolean user(CommandSource s) {
         return mod().permissions().canUse(s);
     }
 
-    private static Player player(CommandSourceStack src) {
+    private static Player player(CommandSource src) {
         return src.getExecutor() instanceof Player p ? p : src.getSender() instanceof Player p2 ? p2 : null;
     }
 
-    private static final SuggestionProvider<CommandSourceStack> WEAPONS =
+    private static final SuggestionProvider<CommandSource> WEAPONS =
             (c, b) -> SettingsCommands.suggestMatching(mod().weapons().ids(), b);
-    private static final SuggestionProvider<CommandSourceStack> GIVE_TAIL =
+    private static final SuggestionProvider<CommandSource> GIVE_TAIL =
             (c, b) -> SettingsCommands.suggestMatching(List.of("true", "false", "infinite"), b);
 
-    public static void register(LiteralArgumentBuilder<CommandSourceStack> root) {
+    public static void register(LiteralArgumentBuilder<CommandSource> root) {
         root.then(give());
         root.then(link());
         root.then(rods());
         root.then(settings());
-        root.then(Commands.literal("permissions").requires(RodCommands::admin)
-                .then(Commands.literal("list").executes(c -> trustList(c.getSource())))
-                .then(Commands.literal("trust").then(Commands.argument("player", ArgumentTypes.players())
+        root.then(Cmd.literal("permissions").requires(RodCommands::admin)
+                .then(Cmd.literal("list").executes(c -> trustList(c.getSource())))
+                .then(Cmd.literal("trust").then(Cmd.argument("player", Args.players())
                         .executes(c -> trust(c.getSource(), players(c, "player")))))
-                .then(Commands.literal("untrust").then(Commands.argument("name", StringArgumentType.word())
+                .then(Cmd.literal("untrust").then(Cmd.argument("name", StringArgumentType.word())
                         .suggests((c, b) -> SettingsCommands.suggestMatching(trustedNames(), b))
                         .executes(c -> untrust(c.getSource(), StringArgumentType.getString(c, "name"))))));
     }
 
-    private static List<Player> players(CommandContext<CommandSourceStack> c, String arg) throws CommandSyntaxException {
-        return c.getArgument(arg, PlayerSelectorArgumentResolver.class).resolve(c.getSource());
+    private static List<Player> players(CommandContext<CommandSource> c, String arg) throws CommandSyntaxException {
+        return Args.players(c, arg);
     }
 
-    private static BlockPosition pos(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        return c.getArgument("pos", BlockPositionResolver.class).resolve(c.getSource());
+    private static BlockPosition pos(CommandContext<CommandSource> c) throws CommandSyntaxException {
+        return Args.blockPosition(c, "pos");
     }
 
     // ------------------------------------------------------------------ give
@@ -123,49 +119,49 @@ public final class RodCommands {
 
     @FunctionalInterface
     private interface Filler {
-        Consumer<PersistentDataContainer> make(CommandContext<CommandSourceStack> c) throws CommandSyntaxException;
+        Consumer<PersistentDataContainer> make(CommandContext<CommandSource> c) throws CommandSyntaxException;
     }
 
-    private static LiteralArgumentBuilder<CommandSourceStack> give() {
-        var targets = Commands.argument("targets", ArgumentTypes.players());
+    private static LiteralArgumentBuilder<CommandSource> give() {
+        var targets = Cmd.argument("targets", Args.players());
         targets.then(coordsGive("stasis", new String[] {"stasis"}));
         targets.then(coordsGive("stasisTotem", STASIS_TOTEM));
         targets.then(victimsGive("thorns", new String[] {"thorns"}));
         targets.then(victimsGive("nullTotem", NULL_TOTEM));
-        targets.then(Commands.argument("weapon", StringArgumentType.word()).suggests(WEAPONS)
+        targets.then(Cmd.argument("weapon", StringArgumentType.word()).suggests(WEAPONS)
                 .executes(c -> giveWeapon(c, ""))
-                .then(Commands.argument("args", StringArgumentType.greedyString()).suggests(RodCommands::suggestGiveTail)
+                .then(Cmd.argument("args", StringArgumentType.greedyString()).suggests(RodCommands::suggestGiveTail)
                         .executes(c -> giveWeapon(c, StringArgumentType.getString(c, "args")))));
-        return Commands.literal("give").requires(RodCommands::user).then(targets);
+        return Cmd.literal("give").requires(RodCommands::user).then(targets);
     }
 
-    private static ArgumentBuilder<CommandSourceStack, ?> tail(java.util.function.Function<CommandContext<CommandSourceStack>, String> weapon,
+    private static ArgumentBuilder<CommandSource, ?> tail(java.util.function.Function<CommandContext<CommandSource>, String> weapon,
                                                                Filler fill, String... aliases) {
-        return Commands.argument("amount", IntegerArgumentType.integer(1, 64))
+        return Cmd.argument("amount", IntegerArgumentType.integer(1, 64))
                 .executes(c -> give(c, weapon.apply(c), IntegerArgumentType.getInteger(c, "amount"), "", fill.make(c), aliases))
-                .then(Commands.argument("rest", StringArgumentType.greedyString()).suggests(GIVE_TAIL)
+                .then(Cmd.argument("rest", StringArgumentType.greedyString()).suggests(GIVE_TAIL)
                         .executes(c -> give(c, weapon.apply(c), IntegerArgumentType.getInteger(c, "amount"),
                                 StringArgumentType.getString(c, "rest"), fill.make(c), aliases)));
     }
 
-    private static LiteralArgumentBuilder<CommandSourceStack> coordsGive(String literal, String[] ids) {
+    private static LiteralArgumentBuilder<CommandSource> coordsGive(String literal, String[] ids) {
         Filler at = c -> coords(c.getSource(), pos(c));
-        return Commands.literal(literal)
+        return Cmd.literal(literal)
                 .executes(c -> give(c, ids[0], 1, "", d -> { }, ids))
-                .then(Commands.argument("pos", ArgumentTypes.blockPosition())
+                .then(Cmd.argument("pos", Args.blockPosition())
                         .executes(c -> give(c, ids[0], 1, "", at.make(c), ids))
                         .then(tail(c -> ids[0], at, ids)));
     }
 
-    private static LiteralArgumentBuilder<CommandSourceStack> victimsGive(String literal, String[] ids) {
+    private static LiteralArgumentBuilder<CommandSource> victimsGive(String literal, String[] ids) {
         Filler vs = c -> victims(players(c, "victims"));
-        return Commands.literal(literal)
-                .then(Commands.argument("victims", ArgumentTypes.players())
+        return Cmd.literal(literal)
+                .then(Cmd.argument("victims", Args.players())
                         .executes(c -> give(c, ids[0], 1, "", vs.make(c), ids))
                         .then(tail(c -> ids[0], vs, ids)));
     }
 
-    static Consumer<PersistentDataContainer> coords(CommandSourceStack src, BlockPosition pos) {
+    static Consumer<PersistentDataContainer> coords(CommandSource src, BlockPosition pos) {
         World w = src.getLocation().getWorld();
         String dim = w == null ? "minecraft:overworld" : w.getKey().toString();
         return pdc -> {
@@ -188,13 +184,13 @@ public final class RodCommands {
         };
     }
 
-    private static int give(CommandContext<CommandSourceStack> c, String weaponId, int amount, String rest,
+    private static int give(CommandContext<CommandSource> c, String weaponId, int amount, String rest,
                             Consumer<PersistentDataContainer> fill, String... aliases) throws CommandSyntaxException {
         GiveArgs tail = GiveArgs.parse(rest);
         return give(c, weaponId, amount, tail, fill, aliases);
     }
 
-    private static int give(CommandContext<CommandSourceStack> c, String weaponId, int amount, GiveArgs args,
+    private static int give(CommandContext<CommandSource> c, String weaponId, int amount, GiveArgs args,
                             Consumer<PersistentDataContainer> fill, String... aliases) throws CommandSyntaxException {
         CommandSender sender = c.getSource().getSender();
         Weapon w = aliases.length > 0 ? weapon(aliases) : weapon(weaponId);
@@ -207,7 +203,7 @@ public final class RodCommands {
 
     /** Variants of the typed weapon, then amount / infinite / key= of its system (GiveArgs.suggest). */
     private static java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> suggestGiveTail(
-            CommandContext<CommandSourceStack> c, com.mojang.brigadier.suggestion.SuggestionsBuilder b) {
+            CommandContext<CommandSource> c, com.mojang.brigadier.suggestion.SuggestionsBuilder b) {
         Weapon w = weapon(StringArgumentType.getString(c, "weapon"));
         List<String> variants = w == null ? List.of() : WeaponVariants.ids(w.id());
         List<String> keys = new ArrayList<>();
@@ -221,7 +217,7 @@ public final class RodCommands {
     }
 
     /** /orbital give &lt;targets&gt; &lt;weapon&gt; [variant] [amount] [infinite] [key=value ...] */
-    private static int giveWeapon(CommandContext<CommandSourceStack> c, String tail) throws CommandSyntaxException {
+    private static int giveWeapon(CommandContext<CommandSource> c, String tail) throws CommandSyntaxException {
         CommandSender sender = c.getSource().getSender();
         String id = StringArgumentType.getString(c, "weapon");
         Weapon w = weapon(id);
@@ -232,7 +228,7 @@ public final class RodCommands {
     }
 
     /** Variants of the weapon typed in the "weapon" argument. */
-    static final SuggestionProvider<CommandSourceStack> VARIANTS = (c, b) -> {
+    static final SuggestionProvider<CommandSource> VARIANTS = (c, b) -> {
         Weapon w = weapon(StringArgumentType.getString(c, "weapon"));
         return SettingsCommands.suggestMatching(w == null ? List.of() : WeaponVariants.ids(w.id()), b);
     };
@@ -246,30 +242,30 @@ public final class RodCommands {
 
     // ------------------------------------------------------------------ link
 
-    private static LiteralArgumentBuilder<CommandSourceStack> link() {
-        return Commands.literal("link").requires(RodCommands::user)
-                .then(Commands.literal("thorns").then(Commands.argument("victims", ArgumentTypes.players())
+    private static LiteralArgumentBuilder<CommandSource> link() {
+        return Cmd.literal("link").requires(RodCommands::user)
+                .then(Cmd.literal("thorns").then(Cmd.argument("victims", Args.players())
                         .executes(c -> link(c.getSource(), new String[] {"thorns"}, victims(players(c, "victims"))))))
-                .then(Commands.literal("stasis")
+                .then(Cmd.literal("stasis")
                         .executes(c -> link(c.getSource(), new String[] {"stasis"}, d -> { }))
-                        .then(Commands.argument("pos", ArgumentTypes.blockPosition())
+                        .then(Cmd.argument("pos", Args.blockPosition())
                                 .executes(c -> link(c.getSource(), new String[] {"stasis"}, coords(c.getSource(), pos(c))))))
-                .then(Commands.literal("stasisTotem")
+                .then(Cmd.literal("stasisTotem")
                         .executes(c -> link(c.getSource(), STASIS_TOTEM, d -> { }))
-                        .then(Commands.argument("pos", ArgumentTypes.blockPosition())
+                        .then(Cmd.argument("pos", Args.blockPosition())
                                 .executes(c -> link(c.getSource(), STASIS_TOTEM, coords(c.getSource(), pos(c))))))
-                .then(Commands.argument("weapon", StringArgumentType.word()).suggests(WEAPONS)
+                .then(Cmd.argument("weapon", StringArgumentType.word()).suggests(WEAPONS)
                         .executes(c -> link(c.getSource(), new String[] {StringArgumentType.getString(c, "weapon")}, d -> { }))
-                        .then(Commands.argument("variant", StringArgumentType.word()).suggests(VARIANTS)
+                        .then(Cmd.argument("variant", StringArgumentType.word()).suggests(VARIANTS)
                                 .executes(c -> link(c.getSource(), new String[] {StringArgumentType.getString(c, "weapon")}, d -> { },
                                         StringArgumentType.getString(c, "variant")))));
     }
 
-    private static int link(CommandSourceStack src, String[] ids, Consumer<PersistentDataContainer> fill) {
+    private static int link(CommandSource src, String[] ids, Consumer<PersistentDataContainer> fill) {
         return link(src, ids, fill, null);
     }
 
-    private static int link(CommandSourceStack src, String[] ids, Consumer<PersistentDataContainer> fill, String variantWord) {
+    private static int link(CommandSource src, String[] ids, Consumer<PersistentDataContainer> fill, String variantWord) {
         CommandSender sender = src.getSender();
         Player p = player(src);
         if (p == null) return Msg.fail(sender, "A player is required to run this command here");
@@ -296,7 +292,7 @@ public final class RodCommands {
         held.editMeta(meta -> {
             PersistentDataContainer pdc = meta.getPersistentDataContainer();
             for (NamespacedKey k : List.copyOf(pdc.getKeys())) if (k.getNamespace().equals(ns)) pdc.remove(k);
-            fresh.getItemMeta().getPersistentDataContainer().copyTo(pdc, true);
+            Compat.copyData(fresh.getItemMeta().getPersistentDataContainer(), pdc);
         });
         RodItems.applyUses(held, uses, false);
         com.toprakeker.unstableweapons.global.OwnerBinding.setOwner(held, p); // orbitalOwnership
@@ -321,40 +317,40 @@ public final class RodCommands {
         return (UnstableRodMode) mod().rodModes().get(UnstableRodMode.ID);
     }
 
-    private static LiteralArgumentBuilder<CommandSourceStack> rods() {
-        return Commands.literal("rods").requires(RodCommands::user)
-                .then(Commands.literal("list")
+    private static LiteralArgumentBuilder<CommandSource> rods() {
+        return Cmd.literal("rods").requires(RodCommands::user)
+                .then(Cmd.literal("list")
                         .executes(c -> list(c.getSource(), admin(c.getSource()) ? null : ownUuid(c.getSource())))
-                        .then(Commands.argument("player", ArgumentTypes.player()).requires(RodCommands::admin)
+                        .then(Cmd.argument("player", Args.player()).requires(RodCommands::admin)
                                 .executes(c -> list(c.getSource(), players(c, "player").get(0).getUniqueId().toString()))))
-                .then(Commands.literal("count").executes(c -> {
+                .then(Cmd.literal("count").executes(c -> {
                     int n = unstable().book().size();
                     Msg.FEEDBACK.info(c.getSource(), n + " armed rod(s)");
                     return n;
                 }))
-                .then(Commands.literal("arm").requires(RodCommands::admin)
-                        .then(Commands.argument("pos", ArgumentTypes.blockPosition())
-                                .then(Commands.argument("weapon", StringArgumentType.word()).suggests(WEAPONS)
+                .then(Cmd.literal("arm").requires(RodCommands::admin)
+                        .then(Cmd.argument("pos", Args.blockPosition())
+                                .then(Cmd.argument("weapon", StringArgumentType.word()).suggests(WEAPONS)
                                         .executes(c -> arm(c, UUID.randomUUID().toString()))
-                                        .then(Commands.argument("id", StringArgumentType.word())
+                                        .then(Cmd.argument("id", StringArgumentType.word())
                                                 .executes(c -> arm(c, StringArgumentType.getString(c, "id")))))))
-                .then(Commands.literal("fire").requires(RodCommands::admin)
-                        .then(Commands.argument("id", StringArgumentType.word())
+                .then(Cmd.literal("fire").requires(RodCommands::admin)
+                        .then(Cmd.argument("id", StringArgumentType.word())
                                 .suggests((c, b) -> SettingsCommands.suggestMatching(
                                         unstable().book().all().stream().map(ArmedRod::id).toList(), b))
                                 .executes(c -> fireId(c.getSource(), StringArgumentType.getString(c, "id")))))
-                .then(Commands.literal("clear").requires(RodCommands::admin)
+                .then(Cmd.literal("clear").requires(RodCommands::admin)
                         .executes(c -> clear(c.getSource(), null))
-                        .then(Commands.argument("player", ArgumentTypes.player())
+                        .then(Cmd.argument("player", Args.player())
                                 .executes(c -> clear(c.getSource(), players(c, "player").get(0).getUniqueId().toString()))));
     }
 
-    private static String ownUuid(CommandSourceStack src) {
+    private static String ownUuid(CommandSource src) {
         Player p = player(src);
         return p == null ? "" : p.getUniqueId().toString();
     }
 
-    private static int list(CommandSourceStack src, String owner) {
+    private static int list(CommandSource src, String owner) {
         List<ArmedRod> rods = new ArrayList<>();
         for (ArmedRod r : unstable().book().all()) if (owner == null || owner.equals(r.owner())) rods.add(r);
         Msg.FEEDBACK.info(src, rods.size() + " armed rod(s)");
@@ -368,7 +364,7 @@ public final class RodCommands {
         return rods.size();
     }
 
-    private static int arm(CommandContext<CommandSourceStack> c, String id) throws CommandSyntaxException {
+    private static int arm(CommandContext<CommandSource> c, String id) throws CommandSyntaxException {
         CommandSender sender = c.getSource().getSender();
         Weapon w = weapon(StringArgumentType.getString(c, "weapon"));
         if (w == null) return Msg.fail(sender, "Unknown weapon! Use one of: " + String.join(", ", mod().weapons().ids()));
@@ -379,7 +375,7 @@ public final class RodCommands {
         return Msg.ok(sender, "Armed rod " + r.id() + " (" + w.id() + ") at " + pos.blockX() + " " + pos.blockY() + " " + pos.blockZ());
     }
 
-    private static int fireId(CommandSourceStack src, String id) {
+    private static int fireId(CommandSource src, String id) {
         ArmedRod r = unstable().book().get(id);
         if (r == null) {
             for (ArmedRod a : unstable().book().all()) if (a.id().startsWith(id)) r = a;
@@ -391,36 +387,36 @@ public final class RodCommands {
         return 1;
     }
 
-    private static int clear(CommandSourceStack src, String owner) {
+    private static int clear(CommandSource src, String owner) {
         int n = unstable().clear(owner).size();
         return Msg.ok(src.getSender(), "Disarmed " + n + " rod(s)") * Math.max(1, n);
     }
 
     // ------------------------------------------------------------------ personal settings + presets
 
-    private static LiteralArgumentBuilder<CommandSourceStack> settings() {
-        LiteralArgumentBuilder<CommandSourceStack> s = Commands.literal("settings").requires(RodCommands::user);
+    private static LiteralArgumentBuilder<CommandSource> settings() {
+        LiteralArgumentBuilder<CommandSource> s = Cmd.literal("settings").requires(RodCommands::user);
         SettingsCommands.attach(s, mod().profiles().schema(), c -> mod().profiles().of(player(c.getSource())).settings(),
                 Msg.FEEDBACK, c -> mod().profiles().save(player(c.getSource())));
-        s.then(Commands.literal("preset")
-                .then(Commands.literal("list").executes(c -> presetList(c.getSource())))
-                .then(Commands.literal("save").then(presetName(false).executes(c -> presetSave(c.getSource(), name(c)))))
-                .then(Commands.literal("apply").then(presetName(true).executes(c -> presetApply(c.getSource(), name(c)))))
-                .then(Commands.literal("remove").then(presetName(true).executes(c -> presetRemove(c.getSource(), name(c))))));
+        s.then(Cmd.literal("preset")
+                .then(Cmd.literal("list").executes(c -> presetList(c.getSource())))
+                .then(Cmd.literal("save").then(presetName(false).executes(c -> presetSave(c.getSource(), name(c)))))
+                .then(Cmd.literal("apply").then(presetName(true).executes(c -> presetApply(c.getSource(), name(c)))))
+                .then(Cmd.literal("remove").then(presetName(true).executes(c -> presetRemove(c.getSource(), name(c))))));
         return s;
     }
 
-    private static String name(CommandContext<CommandSourceStack> c) {
+    private static String name(CommandContext<CommandSource> c) {
         return StringArgumentType.getString(c, "name");
     }
 
-    private static RequiredArgumentBuilder<CommandSourceStack, String> presetName(boolean existing) {
-        RequiredArgumentBuilder<CommandSourceStack, String> a = Commands.argument("name", StringArgumentType.word());
+    private static RequiredArgumentBuilder<CommandSource, String> presetName(boolean existing) {
+        RequiredArgumentBuilder<CommandSource, String> a = Cmd.argument("name", StringArgumentType.word());
         if (existing) a.suggests((c, b) -> SettingsCommands.suggestMatching(mod().profiles().of(player(c.getSource())).presetNames(), b));
         return a;
     }
 
-    private static int presetList(CommandSourceStack src) {
+    private static int presetList(CommandSource src) {
         Player p = player(src);
         if (p == null) return Msg.fail(src.getSender(), "A player is required to run this command here");
         List<String> names = mod().profiles().of(p).presetNames();
@@ -428,7 +424,7 @@ public final class RodCommands {
         return names.size();
     }
 
-    private static int presetSave(CommandSourceStack src, String name) {
+    private static int presetSave(CommandSource src, String name) {
         Player p = player(src);
         if (p == null) return Msg.fail(src.getSender(), "A player is required to run this command here");
         Map<String, Map<String, Object>> systems = new LinkedHashMap<>();
@@ -439,7 +435,7 @@ public final class RodCommands {
         return Msg.ok(src.getSender(), "Preset '" + name.toLowerCase(Locale.ROOT) + "' saved");
     }
 
-    private static int presetApply(CommandSourceStack src, String name) {
+    private static int presetApply(CommandSource src, String name) {
         Player p = player(src);
         if (p == null) return Msg.fail(src.getSender(), "A player is required to run this command here");
         PlayerProfile.Preset preset = mod().profiles().of(p).applyPreset(name);
@@ -458,7 +454,7 @@ public final class RodCommands {
         return Msg.ok(src.getSender(), "Preset '" + name + "' applied (personal settings; weapon systems need an op)");
     }
 
-    private static int presetRemove(CommandSourceStack src, String name) {
+    private static int presetRemove(CommandSource src, String name) {
         Player p = player(src);
         if (p == null) return Msg.fail(src.getSender(), "A player is required to run this command here");
         if (!mod().profiles().of(p).removePreset(name)) return Msg.fail(src.getSender(), "No preset '" + name + "'");
@@ -479,13 +475,13 @@ public final class RodCommands {
         return out;
     }
 
-    private static int trustList(CommandSourceStack src) {
+    private static int trustList(CommandSource src) {
         List<String> names = trustedNames();
         Msg.FEEDBACK.info(src, names.isEmpty() ? "No trusted players" : "Trusted: " + String.join(", ", names));
         return names.size();
     }
 
-    private static int trust(CommandSourceStack src, List<Player> players) {
+    private static int trust(CommandSource src, List<Player> players) {
         ConfigurationSection t = trustSection();
         for (Player p : players) {
             t.set(p.getUniqueId().toString(), p.getName());
@@ -496,7 +492,7 @@ public final class RodCommands {
                 + ": they can use /orbital (not permissions, not /oconfig)");
     }
 
-    private static int untrust(CommandSourceStack src, String name) {
+    private static int untrust(CommandSource src, String name) {
         ConfigurationSection t = trustSection();
         String hit = null;
         for (String k : t.getKeys(false)) {

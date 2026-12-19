@@ -9,10 +9,9 @@ import com.toprakeker.unstableweapons.common.menu.Click;
 import com.toprakeker.unstableweapons.common.settings.SettingsCommands;
 import com.toprakeker.unstableweapons.core.Msg;
 import com.toprakeker.unstableweapons.core.Permissions;
-import io.papermc.paper.command.brigadier.CommandSourceStack;
-import io.papermc.paper.command.brigadier.Commands;
-import io.papermc.paper.command.brigadier.argument.ArgumentTypes;
-import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSelectorArgumentResolver;
+import com.toprakeker.unstableweapons.command.CommandSource;
+import com.toprakeker.unstableweapons.command.Cmd;
+import com.toprakeker.unstableweapons.command.Args;
 import java.util.List;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -27,30 +26,30 @@ public final class MenuCommands {
     private MenuCommands() {
     }
 
-    private static Player player(CommandSourceStack src) {
+    private static Player player(CommandSource src) {
         return src.getExecutor() instanceof Player p ? p : src.getSender() instanceof Player p2 ? p2 : null;
     }
 
-    private static List<Player> players(CommandContext<CommandSourceStack> c, String arg) throws CommandSyntaxException {
-        return c.getArgument(arg, PlayerSelectorArgumentResolver.class).resolve(c.getSource());
+    private static List<Player> players(CommandContext<CommandSource> c, String arg) throws CommandSyntaxException {
+        return Args.players(c, arg);
     }
 
-    public static void register(LiteralArgumentBuilder<CommandSourceStack> root) {
-        root.then(Commands.literal("menu").executes(c -> open(c.getSource()))
-                .then(Commands.literal("click").requires(Permissions::isAdmin)
-                        .then(Commands.argument("player", ArgumentTypes.player())
-                                .then(Commands.argument("click", StringArgumentType.word())
+    public static void register(LiteralArgumentBuilder<CommandSource> root) {
+        root.then(Cmd.literal("menu").executes(c -> open(c.getSource()))
+                .then(Cmd.literal("click").requires(Permissions::isAdmin)
+                        .then(Cmd.argument("player", Args.player())
+                                .then(Cmd.argument("click", StringArgumentType.word())
                                         .suggests((c, b) -> SettingsCommands.suggestMatching(
                                                 List.of("left", "right", "shift_left", "shift_right"), b))
-                                        .then(Commands.argument("name", StringArgumentType.greedyString()).executes(c -> {
+                                        .then(Cmd.argument("name", StringArgumentType.greedyString()).executes(c -> {
                                             Player p = players(c, "player").get(0);
                                             String err = Menus.clickByName(p, StringArgumentType.getString(c, "name"),
                                                     Click.parse(StringArgumentType.getString(c, "click")));
                                             if (err != null) return Msg.fail(c.getSource().getSender(), err);
                                             return Msg.ok(c.getSource().getSender(), "Clicked '" + StringArgumentType.getString(c, "name") + "'");
                                         })))))
-                .then(Commands.literal("show").requires(Permissions::isAdmin)
-                        .then(Commands.argument("player", ArgumentTypes.player()).executes(c -> {
+                .then(Cmd.literal("show").requires(Permissions::isAdmin)
+                        .then(Cmd.argument("player", Args.player()).executes(c -> {
                             Player p = players(c, "player").get(0);
                             String d = Menus.describe(p);
                             UnstableWeaponsPlugin.get().getLogger().info("menu page of " + p.getName() + ": " + d);
@@ -58,9 +57,9 @@ public final class MenuCommands {
                             return 1;
                         }))));
         // merged into the existing "give <targets>" node (Brigadier merges children with the same name)
-        root.then(Commands.literal("give").requires(s -> UnstableWeaponsPlugin.get().permissions().canUse(s))
-                .then(Commands.argument("targets", ArgumentTypes.players())
-                        .then(Commands.literal("menu").executes(c -> {
+        root.then(Cmd.literal("give").requires(s -> UnstableWeaponsPlugin.get().permissions().canUse(s))
+                .then(Cmd.argument("targets", Args.players())
+                        .then(Cmd.literal("menu").executes(c -> {
                             int n = 0;
                             for (Player p : players(c, "targets")) {
                                 for (ItemStack left : p.getInventory().addItem(MenuItems.menuStar()).values()) {
@@ -73,7 +72,7 @@ public final class MenuCommands {
     }
 
     /** /orbital menu: the menu for players, the text help for the console. */
-    public static int open(CommandSourceStack src) {
+    public static int open(CommandSource src) {
         Player p = player(src);
         if (p == null) return com.toprakeker.unstableweapons.command.OrbitalCommand.help(src, "1");
         Menus.open(p);

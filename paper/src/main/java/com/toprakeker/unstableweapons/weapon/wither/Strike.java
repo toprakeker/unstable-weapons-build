@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.weapon.wither;
 
+import com.toprakeker.unstableweapons.compat.Compat;
 import com.toprakeker.unstableweapons.common.ArsenalIds; // UW: skull tag
 import com.toprakeker.unstableweapons.common.wither.DefaultWither; // UW: cannon type
 import com.toprakeker.unstableweapons.common.wither.DomePath; // UW: DomePath lives in common (same code)
@@ -130,7 +131,7 @@ final class Strike {
                 if (budget < n && (long) (i + 1) * budget / n == (long) i * budget / n) continue;
                 DomePath.Lane lane = lanes.get(i);
                 Vector dir = new Vector(lane.x(), lane.y(), lane.z()).normalize();
-                WitherSkull skull = world.spawn(apex, WitherSkull.class, s -> {
+                WitherSkull skull = Compat.spawn(world, apex, WitherSkull.class, s -> {
                     s.setCharged(true); // blue skulls break obsidian like a Wither's
                     SkullPush.apply(s, dir, push); // may reset the motion, so set the velocity after it
                     s.setVelocity(dir.clone().multiply(speed));

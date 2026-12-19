@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.global;
 
+import com.toprakeker.unstableweapons.compat.Compat;
 import com.toprakeker.unstableweapons.common.global.GlobalKeys;
 import com.toprakeker.unstableweapons.common.global.Immortality;
 import com.toprakeker.unstableweapons.common.global.Performance;
@@ -18,7 +19,6 @@ import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.WorldLoadEvent;
-import org.bukkit.tag.DamageTypeTags;
 
 /**
  * Paper event side of the globals: Smart Immortality (damage event), performance mode (explosion yield 0 for
@@ -32,7 +32,9 @@ public final class GlobalsListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent e) {
         if (!(e.getEntity() instanceof Player p) || !ImmortalityService.isImmortal(p)) return;
-        boolean bypass = DamageTypeTags.BYPASSES_INVULNERABILITY.isTagged(e.getDamageSource().getDamageType());
+        boolean bypass = Compat.damage() != null
+                ? Compat.damage().bypassesInvulnerability(e)
+                : e.getCause() == EntityDamageEvent.DamageCause.VOID || e.getCause().name().equals("KILL");
         if (!Immortality.mustClamp(p.getHealth(), e.getFinalDamage(), ImmortalityService.holdsTotem(p), bypass)) return;
         // the hit would take the player below half a heart: it lands as "health = half a heart" instead
         e.setCancelled(true);

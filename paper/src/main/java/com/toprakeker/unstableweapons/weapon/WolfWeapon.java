@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.weapon;
 
+import com.toprakeker.unstableweapons.compat.Compat;
 import com.toprakeker.unstableweapons.common.ArsenalIds;
 import com.toprakeker.unstableweapons.common.settings.Settings;
 import com.toprakeker.unstableweapons.common.weapon.BuiltinWeapons;
@@ -8,7 +9,6 @@ import java.util.concurrent.ThreadLocalRandom;
 import org.bukkit.DyeColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Wolf;
@@ -20,6 +20,9 @@ import org.bukkit.util.Vector;
 
 /** Orbital Wolf (TOS). Rod: at the shooter; command: at the target point. Tamed only when a player fired. */
 public final class WolfWeapon implements Weapon {
+
+    private static final EquipmentSlot BODY = Compat.bodySlot();
+    private static final Material WOLF_ARMOR = Material.matchMaterial("WOLF_ARMOR");
 
     @Override
     public WeaponInfo info() {
@@ -56,19 +59,22 @@ public final class WolfWeapon implements Weapon {
         at.setYaw(0f);
         at.setPitch(0f);
         for (int i = 0; i < amount; i++) {
-            at.getWorld().spawn(at, Wolf.class, wolf -> {
+            Compat.spawn(at.getWorld(), at, Wolf.class, wolf -> {
                 if (owner != null) {
                     wolf.setTamed(true);
                     wolf.setOwner(owner);
                 }
-                AttributeInstance inst = wolf.getAttribute(Attribute.MAX_HEALTH);
+                AttributeInstance inst = wolf.getAttribute(Compat.maxHealth());
                 if (inst != null) inst.setBaseValue(40.0);
                 wolf.setHealth(40.0);
                 wolf.setCollarColor(DyeColor.RED);
-                if (armor && wolf.getEquipment() != null) wolf.getEquipment().setItem(EquipmentSlot.BODY, new ItemStack(Material.WOLF_ARMOR));
+                // wolf armor: 1.20.5+ (body slot + item); older servers spawn the wolves without it
+                if (armor && wolf.getEquipment() != null && BODY != null && WOLF_ARMOR != null) {
+                    wolf.getEquipment().setItem(BODY, new ItemStack(WOLF_ARMOR));
+                }
                 for (var ef : effects) {
                     org.bukkit.NamespacedKey key = org.bukkit.NamespacedKey.fromString(ef.id());
-                    PotionEffectType type = key == null ? null : org.bukkit.Registry.EFFECT.get(key);
+                    PotionEffectType type = key == null ? null : Compat.effect(key);
                     if (type != null) wolf.addPotionEffect(new PotionEffect(type, ef.duration(), ef.amplifier(), false, !ef.hideParticles()));
                 }
                 wolf.addScoreboardTag(ArsenalIds.WOLF_TAG);

@@ -12,10 +12,6 @@ import com.toprakeker.unstableweapons.core.Msg;
 import com.toprakeker.unstableweapons.core.Permissions;
 import com.toprakeker.unstableweapons.global.Globals;
 import com.toprakeker.unstableweapons.global.ImmortalityService;
-import io.papermc.paper.command.brigadier.CommandSourceStack;
-import io.papermc.paper.command.brigadier.Commands;
-import io.papermc.paper.command.brigadier.argument.ArgumentTypes;
-import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSelectorArgumentResolver;
 import java.util.Map;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -30,37 +26,37 @@ public final class OConfigCommand {
     private OConfigCommand() {
     }
 
-    public static LiteralArgumentBuilder<CommandSourceStack> build() {
-        LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("oconfig").requires(Permissions::isAdmin);
+    public static LiteralArgumentBuilder<CommandSource> build() {
+        LiteralArgumentBuilder<CommandSource> root = Cmd.literal("oconfig").requires(Permissions::isAdmin);
         SettingsCommands.attach(root, ArsenalSchemas.GLOBAL, c -> UnstableWeaponsPlugin.get().config().global(),
                 Msg.FEEDBACK, c -> {
                     UnstableWeaponsPlugin.get().configFile().save();
                     Globals.apply();
                 });
-        root.then(Commands.literal("list").executes(c -> {
+        root.then(Cmd.literal("list").executes(c -> {
             Msg.FEEDBACK.info(c.getSource(), "--- global ---");
             for (String line : UnstableWeaponsPlugin.get().config().global().describe()) Msg.FEEDBACK.info(c.getSource(), line);
             Msg.FEEDBACK.info(c.getSource(), ImmortalList.describe(ImmortalityService.read()));
             return 1;
         }));
-        root.then(Commands.literal("immortality")
-                .then(Commands.literal("add")
-                        .then(Commands.argument("player", ArgumentTypes.players()).executes(OConfigCommand::add)))
-                .then(Commands.literal("remove")
-                        .then(Commands.argument("player", StringArgumentType.word())
+        root.then(Cmd.literal("immortality")
+                .then(Cmd.literal("add")
+                        .then(Cmd.argument("player", Args.players()).executes(OConfigCommand::add)))
+                .then(Cmd.literal("remove")
+                        .then(Cmd.argument("player", StringArgumentType.word())
                                 .suggests((c, b) -> SettingsCommands.suggestMatching(ImmortalList.names(ImmortalityService.read()), b))
                                 .executes(OConfigCommand::remove)))
-                .then(Commands.literal("list").executes(c -> {
+                .then(Cmd.literal("list").executes(c -> {
                     Msg.FEEDBACK.info(c.getSource(), ImmortalList.describe(ImmortalityService.read()));
                     return 1;
                 })));
         return root;
     }
 
-    private static int add(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+    private static int add(CommandContext<CommandSource> c) throws CommandSyntaxException {
         Map<String, String> list = ImmortalityService.read();
         int added = 0;
-        var players = c.getArgument("player", PlayerSelectorArgumentResolver.class).resolve(c.getSource());
+        var players = Args.players(c, "player");
         if (players.isEmpty()) return Msg.fail(c.getSource().getSender(), "No player was found");
         for (Player p : players) {
             ImmortalList.Result r = ImmortalList.add(list, p.getUniqueId().toString(), p.getName());
@@ -76,7 +72,7 @@ public final class OConfigCommand {
         return added;
     }
 
-    private static int remove(CommandContext<CommandSourceStack> c) {
+    private static int remove(CommandContext<CommandSource> c) {
         Map<String, String> list = ImmortalityService.read();
         String who = StringArgumentType.getString(c, "player");
         Player online = Bukkit.getPlayerExact(who);

@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.menu;
 
+import com.toprakeker.unstableweapons.compat.Compat;
 import com.toprakeker.unstableweapons.common.menu.Icon;
 import com.toprakeker.unstableweapons.core.ItemData;
 import java.util.ArrayList;
@@ -45,8 +46,9 @@ public final class MenuItems {
             for (Icon.Line l : icon.lore()) lines.add(text(l.text(), l.color()));
             meta.lore(lines);
         }
-        if (icon.glint()) meta.setEnchantmentGlintOverride(true);
-        meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
+        if (icon.glint()) Compat.glint(meta);
+        meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+        meta.addItemFlags(Compat.itemFlags("HIDE_ADDITIONAL_TOOLTIP", "HIDE_POTION_EFFECTS")); // renamed in 1.20.5
         if (icon.head() != null && meta instanceof SkullMeta skull) {
             try {
                 Player p = Bukkit.getPlayer(UUID.fromString(icon.head()));

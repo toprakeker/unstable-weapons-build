@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.weapon.extra;
 
+import com.toprakeker.unstableweapons.compat.Compat;
 import com.toprakeker.unstableweapons.UnstableWeaponsPlugin;
 import com.toprakeker.unstableweapons.common.weapon.WeaponKeys;
 import com.toprakeker.unstableweapons.core.ItemData;
@@ -67,14 +68,14 @@ public final class BarrelStasis implements Listener {
         ItemStack keep = original.clone();
         ItemData.edit(keep, pdc -> pdc.set(ItemData.key(WeaponKeys.TOTEM_LINK), PersistentDataType.STRING, link));
         ItemStack copy = original.asOne();
-        copy.unsetData(io.papermc.paper.datacomponent.DataComponentTypes.DEATH_PROTECTION);
+        if (Compat.components() != null) Compat.components().removeDeathProtection(copy);
         ItemData.edit(copy, pdc -> {
             pdc.remove(ItemData.key(WeaponKeys.TOTEM_LINK));
             pdc.set(ItemData.key(WeaponKeys.STASIS_COPY), PersistentDataType.STRING, link);
         });
         copy.editMeta(m -> {
             m.displayName(Component.text("Totem Stasis", NamedTextColor.LIGHT_PURPLE).decoration(TextDecoration.ITALIC, false));
-            m.setEnchantmentGlintOverride(true);
+            Compat.glint(m);
         });
         top.setItem(slot, copy);
         for (ItemStack rest : p.getInventory().addItem(keep).values()) p.getWorld().dropItem(p.getLocation(), rest);

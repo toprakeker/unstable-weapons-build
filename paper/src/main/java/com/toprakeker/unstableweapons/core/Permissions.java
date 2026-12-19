@@ -2,7 +2,7 @@ package com.toprakeker.unstableweapons.core;
 
 import com.toprakeker.unstableweapons.UnstableWeaponsPlugin;
 import com.toprakeker.unstableweapons.common.ArsenalIds;
-import io.papermc.paper.command.brigadier.CommandSourceStack;
+import com.toprakeker.unstableweapons.command.CommandSource;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -16,12 +16,12 @@ public final class Permissions {
 
     private final Map<String, Long> timed = new HashMap<>();
 
-    public static boolean isAdmin(CommandSourceStack src) {
+    public static boolean isAdmin(CommandSource src) {
         return src.getSender() instanceof org.bukkit.command.ConsoleCommandSender
                 || src.getSender().hasPermission(ArsenalIds.PERM_ADMIN);
     }
 
-    public boolean canUse(CommandSourceStack src) {
+    public boolean canUse(CommandSource src) {
         if (isAdmin(src)) return true;
         return src.getSender() instanceof Player p && (hasTimedGrant(p.getName()) || isTrusted(p));
     }

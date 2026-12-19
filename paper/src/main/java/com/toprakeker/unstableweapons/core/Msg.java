@@ -1,7 +1,7 @@
 package com.toprakeker.unstableweapons.core;
 
 import com.toprakeker.unstableweapons.common.settings.Feedback;
-import io.papermc.paper.command.brigadier.CommandSourceStack;
+import com.toprakeker.unstableweapons.command.CommandSource;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.command.CommandSender;
@@ -9,19 +9,19 @@ import org.bukkit.command.CommandSender;
 /** Command feedback: green on success, red on error, white for listings. */
 public final class Msg {
 
-    public static final Feedback<CommandSourceStack> FEEDBACK = new Feedback<>() {
+    public static final Feedback<CommandSource> FEEDBACK = new Feedback<>() {
         @Override
-        public void ok(CommandSourceStack src, String message) {
+        public void ok(CommandSource src, String message) {
             Msg.ok(src.getSender(), message);
         }
 
         @Override
-        public void fail(CommandSourceStack src, String message) {
+        public void fail(CommandSource src, String message) {
             Msg.fail(src.getSender(), message);
         }
 
         @Override
-        public void info(CommandSourceStack src, String message) {
+        public void info(CommandSource src, String message) {
             src.getSender().sendMessage(Component.text(message));
         }
     };
