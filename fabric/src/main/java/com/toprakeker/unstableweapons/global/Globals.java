@@ -1,11 +1,11 @@
 package com.toprakeker.unstableweapons.global;
 
+import com.toprakeker.unstableweapons.compat.Compat;
 import com.toprakeker.unstableweapons.UnstableWeapons;
 import com.toprakeker.unstableweapons.common.global.GlobalKeys;
 import com.toprakeker.unstableweapons.common.settings.Settings;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.rule.GameRules;
 
 /**
  * Global (/oconfig) systems on Fabric: performance mode, orbital ownership, pearl disappear, death kick (in
@@ -54,9 +54,9 @@ public final class Globals {
     public static void apply(MinecraftServer server) {
         if (server == null) return;
         boolean vanish = global().getBool(GlobalKeys.PEARL_DISAPPEAR);
-        var rules = server.getOverworld().getGameRules();
-        if (rules.getValue(GameRules.ENDER_PEARLS_VANISH_ON_DEATH) != vanish) {
-            rules.setValue(GameRules.ENDER_PEARLS_VANISH_ON_DEATH, vanish, server);
+        Boolean now = Compat.pearlsVanish(server);
+        if (now != null && now != vanish) {
+            Compat.setPearlsVanish(server, vanish);
             UnstableWeapons.LOG.info("pearl.disappear {}: game rule ender_pearls_vanish_on_death = {}",
                     vanish ? "on" : "off", vanish);
         }

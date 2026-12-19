@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.menu;
 
+import com.toprakeker.unstableweapons.compat.Texts;
 import com.toprakeker.unstableweapons.UnstableWeapons;
 import com.toprakeker.unstableweapons.command.GiveService;
 import com.toprakeker.unstableweapons.command.OrbitalCommand;
@@ -26,8 +27,6 @@ import java.util.function.Consumer;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.text.ClickEvent;
-import net.minecraft.text.HoverEvent;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.math.BlockPos;
@@ -249,8 +248,8 @@ final class FabricMenuHost implements MenuHost {
     public void suggest(String text, String command) {
         viewer.sendMessage(Text.literal(text + ": ").formatted(Formatting.YELLOW)
                 .append(Text.literal(command).styled(s -> s.withColor(Formatting.AQUA).withUnderline(true)
-                        .withClickEvent(new ClickEvent.SuggestCommand(command))
-                        .withHoverEvent(new HoverEvent.ShowText(Text.literal("Click to put it in the chat box"))))), false);
+                        .withClickEvent(Texts.suggest(command))
+                        .withHoverEvent(Texts.showText(Text.literal("Click to put it in the chat box"))))), false);
     }
 
     @Override

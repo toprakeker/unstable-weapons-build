@@ -1,5 +1,7 @@
 package com.toprakeker.unstableweapons.weapon;
 
+import com.toprakeker.unstableweapons.compat.Entities;
+import com.toprakeker.unstableweapons.compat.Nbt;
 import com.toprakeker.unstableweapons.UnstableWeapons;
 import com.toprakeker.unstableweapons.common.settings.Settings;
 import com.toprakeker.unstableweapons.common.weapon.VoidRule;
@@ -7,7 +9,6 @@ import com.toprakeker.unstableweapons.common.weapon.WeaponInfo;
 import com.toprakeker.unstableweapons.common.weapon.WeaponKeys;
 import com.toprakeker.unstableweapons.weapon.extra.HookMemory;
 import com.toprakeker.unstableweapons.weapon.extra.WeaponSupport;
-import java.util.Set;
 import java.util.UUID;
 import net.minecraft.entity.Entity;
 import net.minecraft.server.world.ServerWorld;
@@ -38,7 +39,7 @@ public final class MafiaWeapon implements Weapon {
         var server = req.world().getServer();
         Entity victim = WeaponSupport.subject(req);
         if (victim == null) {
-            UUID hooked = parse(req.itemData().getString(WeaponKeys.HOOKED).orElse(""));
+            UUID hooked = parse(Nbt.string(req.itemData(), WeaponKeys.HOOKED).orElse(""));
             if (hooked == null) hooked = HookMemory.take(req.shooter(), server.getTicks());
             victim = WeaponSupport.entity(server, hooked);
         }
@@ -56,7 +57,7 @@ public final class MafiaWeapon implements Weapon {
         ServerWorld w = (ServerWorld) victim.getEntityWorld();
         double y = VoidRule.voidY(w.getBottomY(), depth);
         String name = victim.getName().getString();
-        victim.teleport(w, victim.getX(), y, victim.getZ(), Set.of(), victim.getYaw(), victim.getPitch(), false);
+        Entities.teleport(victim, w, victim.getX(), y, victim.getZ(), victim.getYaw(), victim.getPitch());
         UnstableWeapons.LOG.info("void: {} -> {} {} {}", name, Math.round(victim.getX()), y, Math.round(victim.getZ()));
         return name;
     }

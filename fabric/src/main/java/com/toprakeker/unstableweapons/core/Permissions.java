@@ -1,9 +1,9 @@
 package com.toprakeker.unstableweapons.core;
 
+import com.toprakeker.unstableweapons.compat.Compat;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
-import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
 
@@ -18,7 +18,7 @@ public final class Permissions {
     private final Map<String, Long> timed = new HashMap<>();
 
     public static boolean isAdmin(ServerCommandSource src) {
-        return CommandManager.GAMEMASTERS_CHECK.allows(src.getPermissions());
+        return Compat.isAdmin(src);
     }
 
     public boolean canUse(ServerCommandSource src) {

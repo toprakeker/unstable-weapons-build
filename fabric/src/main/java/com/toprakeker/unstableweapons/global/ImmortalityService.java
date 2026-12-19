@@ -1,11 +1,12 @@
 package com.toprakeker.unstableweapons.global;
 
+import com.toprakeker.unstableweapons.compat.Stacks;
+import com.toprakeker.unstableweapons.compat.Nbt;
 import com.toprakeker.unstableweapons.common.global.GlobalKeys;
 import com.toprakeker.unstableweapons.common.global.Immortality;
 import com.toprakeker.unstableweapons.core.ArsenalState;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.tag.DamageTypeTags;
@@ -24,7 +25,7 @@ public final class ImmortalityService {
 
     private static NbtCompound store(MinecraftServer server) {
         NbtCompound g = ArsenalState.get(server).section(ArsenalState.SECTION_GLOBAL);
-        NbtCompound list = g.getCompound(GlobalKeys.IMMORTAL).orElse(null);
+        NbtCompound list = Nbt.compound(g, GlobalKeys.IMMORTAL).orElse(null);
         if (list == null) {
             list = new NbtCompound();
             g.put(GlobalKeys.IMMORTAL, list);
@@ -36,7 +37,7 @@ public final class ImmortalityService {
     public static Map<String, String> read(MinecraftServer server) {
         Map<String, String> out = new LinkedHashMap<>();
         NbtCompound list = store(server);
-        for (String k : list.getKeys()) out.put(k, list.getString(k).orElse(k));
+        for (String k : list.getKeys()) out.put(k, Nbt.string(list, k).orElse(k));
         return out;
     }
 
@@ -52,12 +53,11 @@ public final class ImmortalityService {
         MinecraftServer server = p.getEntityWorld().getServer();
         if (server == null) return false;
         NbtCompound g = ArsenalState.get(server).section(ArsenalState.SECTION_GLOBAL);
-        return g.getCompound(GlobalKeys.IMMORTAL).map(l -> l.contains(p.getUuidAsString())).orElse(false);
+        return Nbt.compound(g, GlobalKeys.IMMORTAL).map(l -> l.contains(p.getUuidAsString())).orElse(false);
     }
 
     public static boolean holdsTotem(ServerPlayerEntity p) {
-        return p.getMainHandStack().contains(DataComponentTypes.DEATH_PROTECTION)
-                || p.getOffHandStack().contains(DataComponentTypes.DEATH_PROTECTION);
+        return Stacks.savesFromDeath(p.getMainHandStack()) || Stacks.savesFromDeath(p.getOffHandStack());
     }
 
     public static void afterDamage(ServerPlayerEntity p, DamageSource source) {

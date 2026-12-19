@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.death;
 
+import com.toprakeker.unstableweapons.compat.Bans;
 import com.toprakeker.unstableweapons.UnstableWeapons;
 import com.toprakeker.unstableweapons.common.DurationParser;
 import com.toprakeker.unstableweapons.common.settings.Settings;
@@ -8,9 +9,7 @@ import java.util.Date;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.network.packet.s2c.play.PlaySoundS2CPacket;
 import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.server.BannedPlayerEntry;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.PlayerConfigEntry;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
@@ -75,8 +74,8 @@ public final class DeathHandler {
         if (duration.kind() != DurationParser.Kind.KICK) {
             Date expires = duration.kind() == DurationParser.Kind.PERMANENT ? null
                     : new Date(System.currentTimeMillis() + duration.seconds() * 1000L);
-            server.getPlayerManager().getUserBanList().add(new BannedPlayerEntry(
-                    new PlayerConfigEntry(victim.getGameProfile()), new Date(), "Server", expires, reason.getString()));
+            server.getPlayerManager().getUserBanList().add(Bans.entry(
+                    victim.getGameProfile(), new Date(), "Server", expires, reason.getString()));
         }
         ServerPlayerEntity online = server.getPlayerManager().getPlayer(victim.getUuid());
         if (online != null) online.networkHandler.disconnect(reason);

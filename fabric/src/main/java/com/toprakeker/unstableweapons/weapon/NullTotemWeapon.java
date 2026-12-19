@@ -1,5 +1,7 @@
 package com.toprakeker.unstableweapons.weapon;
 
+import com.toprakeker.unstableweapons.compat.Entities;
+import com.toprakeker.unstableweapons.compat.Nbt;
 import com.toprakeker.unstableweapons.common.settings.Settings;
 import com.toprakeker.unstableweapons.common.weapon.UuidList;
 import com.toprakeker.unstableweapons.common.weapon.VoidRule;
@@ -45,8 +47,8 @@ public final class NullTotemWeapon implements Weapon {
         if (subject != null) victims.add(subject);
         else {
             String totem = ItemData.uuid(req.itemData());
-            String tags = totem == null ? "" : ArsenalState.get(server).section(ArsenalState.SECTION_NULL_TOTEMS).getString(totem).orElse("");
-            String linked = req.itemData().getString(WeaponKeys.THORNS_TARGETS).orElse("");
+            String tags = totem == null ? "" : Nbt.string(ArsenalState.get(server).section(ArsenalState.SECTION_NULL_TOTEMS), totem).orElse("");
+            String linked = Nbt.string(req.itemData(), WeaponKeys.THORNS_TARGETS).orElse("");
             for (UuidList.Entry e : UuidList.parse(linked.isEmpty() ? tags : tags.isEmpty() ? linked : tags + "," + linked)) {
                 Entity v = WeaponSupport.entity(server, e.id());
                 if (v != null && v.isAlive()) victims.add(v);
@@ -68,7 +70,7 @@ public final class NullTotemWeapon implements Weapon {
         double y = world.getBottomY() - 1;
         int n = 0;
         for (double[] o : VoidRule.windChargeOffsets(count, ThreadLocalRandom.current())) {
-            Entity c = EntityType.BREEZE_WIND_CHARGE.create(world, SpawnReason.TRIGGERED);
+            Entity c = Entities.create(EntityType.BREEZE_WIND_CHARGE, world, SpawnReason.TRIGGERED);
             if (c == null) continue;
             c.refreshPositionAndAngles(x + o[0], y, z + o[2], 0f, 0f);
             c.setVelocity(0, VoidRule.WIND_CHARGE_VY, 0);

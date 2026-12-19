@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.menu;
 
+import com.toprakeker.unstableweapons.compat.Stacks;
 import com.toprakeker.unstableweapons.common.menu.Icon;
 import java.util.ArrayList;
 import java.util.List;
@@ -7,7 +8,6 @@ import java.util.UUID;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.LoreComponent;
 import net.minecraft.component.type.NbtComponent;
-import net.minecraft.component.type.ProfileComponent;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -48,7 +48,7 @@ public final class MenuItems {
         if (icon.head() != null && server != null) {
             try {
                 ServerPlayerEntity p = server.getPlayerManager().getPlayer(UUID.fromString(icon.head()));
-                if (p != null) s.set(DataComponentTypes.PROFILE, ProfileComponent.ofStatic(p.getGameProfile()));
+                if (p != null) s.set(DataComponentTypes.PROFILE, Stacks.profile(p.getGameProfile()));
             } catch (IllegalArgumentException ignored) {
                 // not a uuid: plain head
             }

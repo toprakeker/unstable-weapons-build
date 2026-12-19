@@ -1,5 +1,7 @@
 package com.toprakeker.unstableweapons.weapon.extra;
 
+import com.toprakeker.unstableweapons.compat.Stacks;
+import com.toprakeker.unstableweapons.compat.Nbt;
 import com.toprakeker.unstableweapons.UnstableWeapons;
 import com.toprakeker.unstableweapons.common.weapon.WeaponKeys;
 import com.toprakeker.unstableweapons.core.ArsenalState;
@@ -41,7 +43,7 @@ public final class BarrelStasis {
 
     public static boolean isCopy(ItemStack s) {
         return s != null && !s.isEmpty() && s.isOf(Items.TOTEM_OF_UNDYING)
-                && ItemData.read(s).getString(WeaponKeys.STASIS_COPY).filter(v -> !v.isEmpty()).isPresent();
+                && Nbt.string(ItemData.read(s), WeaponKeys.STASIS_COPY).filter(v -> !v.isEmpty()).isPresent();
     }
 
     /** Every server tick: players looking into a powered barrel that holds a plain totem arm it. */
@@ -62,12 +64,12 @@ public final class BarrelStasis {
 
     private static void arm(MinecraftServer server, ServerPlayerEntity p, ServerWorld w, BlockPos pos,
                             BarrelBlockEntity barrel, int slot, ItemStack original) {
-        String link = ItemData.read(original).getString(WeaponKeys.TOTEM_LINK).filter(v -> !v.isEmpty())
+        String link = Nbt.string(ItemData.read(original), WeaponKeys.TOTEM_LINK).filter(v -> !v.isEmpty())
                 .orElse(UUID.randomUUID().toString());
         ItemStack keep = original.copy();
         ItemData.edit(keep, d -> d.putString(WeaponKeys.TOTEM_LINK, link));
         ItemStack copy = original.copyWithCount(1);
-        copy.remove(DataComponentTypes.DEATH_PROTECTION); // a copy never saves anyone (no dupe)
+        Stacks.neverSaves(copy); // a copy never saves anyone (no dupe)
         ItemData.edit(copy, d -> {
             d.remove(WeaponKeys.TOTEM_LINK);
             d.putString(WeaponKeys.STASIS_COPY, link);
@@ -91,7 +93,7 @@ public final class BarrelStasis {
         if (!enabled()) return;
         ArsenalState st = ArsenalState.get(server);
         NbtCompound sec = st.section(WeaponKeys.SECTION_TOTEM_STASIS);
-        String where = sec.getString(link).orElse("");
+        String where = Nbt.string(sec, link).orElse("");
         if (where.isEmpty()) return;
         sec.remove(link);
         st.markDirty();
@@ -106,7 +108,7 @@ public final class BarrelStasis {
         if (be instanceof BarrelBlockEntity barrel) {
             for (int i = 0; i < barrel.size(); i++) {
                 ItemStack s = barrel.getStack(i);
-                if (link.equals(ItemData.read(s).getString(WeaponKeys.STASIS_COPY).orElse(""))) {
+                if (link.equals(Nbt.string(ItemData.read(s), WeaponKeys.STASIS_COPY).orElse(""))) {
                     barrel.setStack(i, ItemStack.EMPTY);
                     removed++;
                 }

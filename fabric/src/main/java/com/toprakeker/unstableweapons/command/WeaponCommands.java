@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.command;
 
+import com.toprakeker.unstableweapons.compat.Nbt;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -281,8 +282,8 @@ public final class WeaponCommands {
     private static int nullList(ServerCommandSource src) throws CommandSyntaxException {
         ItemStack t = heldNullTotem(src.getPlayerOrThrow(), false);
         if (t == null) return Msg.fail(src, "Hold a Totem of Null!");
-        String tags = ArsenalState.get(src.getServer()).section(ArsenalState.SECTION_NULL_TOTEMS)
-                .getString(ItemData.uuid(ItemData.read(t))).orElse("");
+        String tags = Nbt.string(ArsenalState.get(src.getServer()).section(ArsenalState.SECTION_NULL_TOTEMS),
+                ItemData.uuid(ItemData.read(t))).orElse("");
         List<UuidList.Entry> l = UuidList.parse(tags);
         if (l.isEmpty()) return Msg.ok(src, "No players are tagged to this Totem of Null.");
         Msg.FEEDBACK.info(src, "Tagged to this Totem of Null: " + String.join(", ", l.stream()
@@ -296,7 +297,7 @@ public final class WeaponCommands {
         String totem = ItemData.uuid(ItemData.read(t));
         ArsenalState st = ArsenalState.get(src.getServer());
         NbtCompound sec = st.section(ArsenalState.SECTION_NULL_TOTEMS);
-        String tags = sec.getString(totem).orElse("");
+        String tags = Nbt.string(sec, totem).orElse("");
         int changed = 0;
         boolean[] flag = new boolean[1];
         for (Entity e : targets) {

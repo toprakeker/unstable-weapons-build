@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.weapon.extra;
 
+import com.toprakeker.unstableweapons.compat.Nbt;
 import com.toprakeker.unstableweapons.UnstableWeapons;
 import com.toprakeker.unstableweapons.common.weapon.Magazine;
 import com.toprakeker.unstableweapons.common.weapon.MagazineEntry;
@@ -46,7 +47,7 @@ public final class Magazines {
     }
 
     public static Magazine load(MinecraftServer server, String key) {
-        String raw = ArsenalState.get(server).section(ArsenalState.SECTION_MAGAZINES).getString(key).orElse("");
+        String raw = Nbt.string(ArsenalState.get(server).section(ArsenalState.SECTION_MAGAZINES), key).orElse("");
         return Magazine.decode(raw.isEmpty() ? List.of() : Arrays.asList(raw.split("\\|")), capacity());
     }
 

@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.weapon.wither;
 
+import com.toprakeker.unstableweapons.compat.Entities;
 import com.toprakeker.unstableweapons.UnstableWeapons; // UW: was WitherCannonMod.LOG
 import com.toprakeker.unstableweapons.common.ArsenalIds; // UW: skull tag
 import com.toprakeker.unstableweapons.common.wither.DefaultWither; // UW: cannon type
@@ -118,7 +119,7 @@ final class Strike {
                 skull.addCommandTag(ArsenalIds.WITHER_SKULL_TAG); // UW: own tag (was CannonItem.TAG "nexus_wither_cannon")
                 if (owner != null) skull.setOwner(owner); // a real hit: 8 damage like a Wither's skull
                 skull.setVelocity(dir.multiply(speed));
-                skull.accelerationPower = push;
+                Entities.accelerate(skull, dir, push);
                 WitherCannonAccess.LIVE.add(skull.getUuid());
                 WitherCannonAccess.CLIENT_STILL.add(skull.getId());
                 world.spawnEntity(skull);
@@ -159,7 +160,7 @@ final class Strike {
                     alive = true;
                     // exact position to every watcher each tick (clients get no velocity to guess with)
                     world.getChunkManager().sendToOtherNearbyPlayers(s,
-                            net.minecraft.network.packet.s2c.play.EntityPositionSyncS2CPacket.create(s));
+                            Entities.exactPosition(s));
                 }
             }
             if (alive && t > maxTicks) { // stuck in an unloaded chunk or flew off: clean up

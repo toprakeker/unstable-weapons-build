@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.weapon.extra;
 
+import com.toprakeker.unstableweapons.compat.Entities;
 import com.toprakeker.unstableweapons.UnstableWeapons;
 import com.toprakeker.unstableweapons.common.settings.Settings;
 import com.toprakeker.unstableweapons.common.weapon.ThornsSchedule;
@@ -86,7 +87,7 @@ public final class ThornsMachines {
                     float dmg = ThornsSchedule.damage(m.min, m.max, ThreadLocalRandom.current().nextDouble());
                     le.timeUntilRegen = 0;
                     net.minecraft.util.math.Vec3d before = le.getVelocity();
-                    if (le.damage(w, src, dmg)) {
+                    if (Entities.damage(le, w, src, dmg)) {
                         m.hits++;
                         m.total += dmg;
                     }

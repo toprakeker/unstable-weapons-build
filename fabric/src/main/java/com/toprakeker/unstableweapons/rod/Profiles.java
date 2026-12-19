@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.rod;
 
+import com.toprakeker.unstableweapons.compat.Nbt;
 import com.toprakeker.unstableweapons.UnstableWeapons;
 import com.toprakeker.unstableweapons.common.rod.PlayerProfile;
 import com.toprakeker.unstableweapons.common.settings.SettingsSchema;
@@ -44,7 +45,7 @@ public final class Profiles {
         return cache.computeIfAbsent(uuid, k -> {
             PlayerProfile prof = new PlayerProfile(schema());
             NbtCompound sec = ArsenalState.get(server).section(ArsenalState.SECTION_PLAYERS);
-            sec.getCompound(uuid).ifPresent(c -> prof.load(NbtMaps.fromNbt(c)));
+            Nbt.compound(sec, uuid).ifPresent(c -> prof.load(NbtMaps.fromNbt(c)));
             return prof;
         });
     }

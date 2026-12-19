@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.weapon;
 
+import com.toprakeker.unstableweapons.compat.Nbt;
 import com.toprakeker.unstableweapons.common.weapon.UuidList;
 import com.toprakeker.unstableweapons.common.weapon.WeaponInfo;
 import com.toprakeker.unstableweapons.common.weapon.WeaponKeys;
@@ -33,7 +34,7 @@ public final class ThornsWeapon implements Weapon {
         Entity subject = WeaponSupport.subject(req);
         if (subject != null) targets.add(subject.getUuid());
         if (targets.isEmpty()) {
-            for (UuidList.Entry e : UuidList.parse(req.itemData().getString(WeaponKeys.THORNS_TARGETS).orElse(""))) targets.add(e.id());
+            for (UuidList.Entry e : UuidList.parse(Nbt.string(req.itemData(), WeaponKeys.THORNS_TARGETS).orElse(""))) targets.add(e.id());
         }
         if (targets.isEmpty()) {
             UUID hooked = HookMemory.take(req.shooter(), req.world().getServer().getTicks());

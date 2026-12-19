@@ -1,5 +1,7 @@
 package com.toprakeker.unstableweapons.weapon.resonator;
 
+import com.toprakeker.unstableweapons.compat.Entities;
+import com.toprakeker.unstableweapons.compat.Stacks;
 import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -14,7 +16,6 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.command.argument.BlockPosArgumentType;
 import net.minecraft.component.DataComponentTypes;
-import net.minecraft.enchantment.Enchantments;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
@@ -22,11 +23,9 @@ import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.mob.ZombieEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.registry.RegistryKeys;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.Unit;
 import net.minecraft.util.math.BlockPos;
 
 /**
@@ -59,12 +58,11 @@ public final class ResonatorCommands {
         int count = IntegerArgumentType.getInteger(c, "count");
         float spacing = FloatArgumentType.getFloat(c, "spacing");
         List<TestArmy.Member> layout = TestArmy.layout(count, spacing);
-        var prot = w.getRegistryManager().getOrThrow(RegistryKeys.ENCHANTMENT).getOrThrow(Enchantments.PROTECTION);
         int[] per = new int[4];
         int made = 0;
         double cx = pos.getX() + 0.5, cz = pos.getZ() + 0.5;
         for (TestArmy.Member m : layout) {
-            ZombieEntity zb = EntityType.ZOMBIE.create(w, SpawnReason.COMMAND);
+            ZombieEntity zb = Entities.create(EntityType.ZOMBIE, w, SpawnReason.COMMAND);
             if (zb == null) continue;
             zb.refreshPositionAndAngles(cx + m.dx(), pos.getY(), cz + m.dz(), 180f + m.yawJitter(), 0);
             zb.setHeadYaw(zb.getYaw());
@@ -80,8 +78,8 @@ public final class ResonatorCommands {
                     case LEGS -> Items.NETHERITE_LEGGINGS;
                     default -> Items.NETHERITE_BOOTS;
                 });
-                st.addEnchantment(prot, 4);
-                st.set(DataComponentTypes.UNBREAKABLE, Unit.INSTANCE);
+                Stacks.addProtection(st, w, 4);
+                Stacks.setUnbreakable(st);
                 zb.equipStack(slot, st);
                 zb.setEquipmentDropChance(slot, 0f);
             }

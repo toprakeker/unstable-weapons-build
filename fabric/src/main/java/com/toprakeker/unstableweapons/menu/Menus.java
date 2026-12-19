@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.menu;
 
+import com.toprakeker.unstableweapons.compat.Events;
 import com.toprakeker.unstableweapons.UnstableWeapons;
 import com.toprakeker.unstableweapons.common.menu.Click;
 import com.toprakeker.unstableweapons.common.menu.MenuSession;
@@ -12,7 +13,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.inventory.SimpleInventory;
 import net.minecraft.screen.SimpleNamedScreenHandlerFactory;
@@ -53,8 +53,7 @@ public final class Menus {
     public static void init() {
         ServerTickEvents.END_SERVER_TICK.register(Menus::tick);
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> forget(handler.getPlayer().getUuid()));
-        UseItemCallback.EVENT.register((player, world, hand) -> {
-            if (world.isClient() || !(player instanceof ServerPlayerEntity sp)) return ActionResult.PASS;
+        Events.useItem((sp, world, hand) -> {
             if (!MenuItems.isMenuStar(sp.getStackInHand(hand))) return ActionResult.PASS;
             open(sp);
             return ActionResult.SUCCESS;

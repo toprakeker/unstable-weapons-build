@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.command;
 
+import com.toprakeker.unstableweapons.compat.Nbt;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
@@ -302,9 +303,9 @@ public final class RodCommands {
         if (name != null) held.set(DataComponentTypes.CUSTOM_NAME, Text.literal(name));
         else if (!held.contains(DataComponentTypes.CUSTOM_NAME)) held.set(DataComponentTypes.CUSTOM_NAME, Text.literal(w.info().displayName()));
         RodItems.applyVariant(held, w, variant, name);
-        String extra = made.getString(ArsenalIds.ITEM_TARGET_NAMES).map(s -> " -> " + s)
-                .or(() -> made.getInt(ArsenalIds.ITEM_STASIS_X).map(x -> " -> " + x + " " + made.getInt(ArsenalIds.ITEM_STASIS_Y, 0)
-                        + " " + made.getInt(ArsenalIds.ITEM_STASIS_Z, 0)))
+        String extra = Nbt.string(made, ArsenalIds.ITEM_TARGET_NAMES).map(s -> " -> " + s)
+                .or(() -> Nbt.integer(made, ArsenalIds.ITEM_STASIS_X).map(x -> " -> " + x + " " + Nbt.integer(made, ArsenalIds.ITEM_STASIS_Y, 0)
+                        + " " + Nbt.integer(made, ArsenalIds.ITEM_STASIS_Z, 0)))
                 .orElse("");
         return Msg.ok(src, "Linked the held item to " + w.id() + (variant == null ? "" : " " + variant) + extra
                 + " (" + uses + " use(s))");
@@ -469,7 +470,7 @@ public final class RodCommands {
     private static List<String> trustedNames(ServerCommandSource src) {
         NbtCompound t = trustSection(src);
         List<String> out = new ArrayList<>();
-        for (String k : t.getKeys()) out.add(t.getString(k, k));
+        for (String k : t.getKeys()) out.add(Nbt.string(t, k, k));
         return out;
     }
 
@@ -494,7 +495,7 @@ public final class RodCommands {
         NbtCompound t = trustSection(src);
         String hit = null;
         for (String k : t.getKeys()) {
-            if (k.equalsIgnoreCase(name) || t.getString(k, "").equalsIgnoreCase(name)) hit = k;
+            if (k.equalsIgnoreCase(name) || Nbt.string(t, k, "").equalsIgnoreCase(name)) hit = k;
         }
         if (hit == null) return Msg.fail(src, name + " is not trusted");
         t.remove(hit);

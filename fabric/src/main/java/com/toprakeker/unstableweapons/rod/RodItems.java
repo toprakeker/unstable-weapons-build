@@ -1,5 +1,7 @@
 package com.toprakeker.unstableweapons.rod;
 
+import com.toprakeker.unstableweapons.compat.Stacks;
+import com.toprakeker.unstableweapons.compat.Nbt;
 import com.toprakeker.unstableweapons.common.ArsenalIds;
 import com.toprakeker.unstableweapons.common.rod.RodUses;
 import com.toprakeker.unstableweapons.common.weapon.WeaponInfo;
@@ -20,11 +22,11 @@ public final class RodItems {
     }
 
     public static int uses(NbtCompound data) {
-        return data.getInt(ArsenalIds.ITEM_USES, RodUses.DEFAULT);
+        return Nbt.integer(data, ArsenalIds.ITEM_USES, RodUses.DEFAULT);
     }
 
     public static boolean infinite(NbtCompound data) {
-        return data.getBoolean(ArsenalIds.ITEM_INFINITE, false);
+        return Nbt.bool(data, ArsenalIds.ITEM_INFINITE, false);
     }
 
     /** A fresh weapon item with uses, infinite flag and (optional) personal name. */
@@ -63,10 +65,10 @@ public final class RodItems {
         });
         if (stack.isOf(Items.FISHING_ROD)) {
             stack.setDamage(RodUses.damage(left, infinite, stack.getMaxDamage()));
-            if (infinite) stack.set(DataComponentTypes.UNBREAKABLE, net.minecraft.util.Unit.INSTANCE);
+            if (infinite) Stacks.setUnbreakable(stack);
             else stack.remove(DataComponentTypes.UNBREAKABLE);
         } else if (infinite) {
-            stack.set(DataComponentTypes.UNBREAKABLE, net.minecraft.util.Unit.INSTANCE);
+            Stacks.setUnbreakable(stack);
         }
     }
 

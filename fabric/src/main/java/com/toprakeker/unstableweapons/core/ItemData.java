@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.core;
 
+import com.toprakeker.unstableweapons.compat.Nbt;
 import com.toprakeker.unstableweapons.common.ArsenalIds;
 import com.toprakeker.unstableweapons.weapon.Weapon;
 import java.util.LinkedHashMap;
@@ -56,7 +57,7 @@ public final class ItemData {
         if (stack == null || stack.isEmpty()) return new NbtCompound();
         NbtComponent c = stack.get(DataComponentTypes.CUSTOM_DATA);
         if (c == null) return new NbtCompound();
-        return c.copyNbt().getCompound(ArsenalIds.MOD_ID).orElseGet(NbtCompound::new);
+        return Nbt.compound(c.copyNbt(), ArsenalIds.MOD_ID).orElseGet(NbtCompound::new);
     }
 
     /** Replaces our compound, keeping any other mod's custom data on the stack. */
@@ -76,25 +77,25 @@ public final class ItemData {
 
     /** Weapon id, or null when the item is not ours. */
     public static String weaponId(ItemStack stack) {
-        return read(stack).getString(ArsenalIds.ITEM_WEAPON).filter(s -> !s.isEmpty()).orElse(null);
+        return Nbt.string(read(stack), ArsenalIds.ITEM_WEAPON).filter(s -> !s.isEmpty()).orElse(null);
     }
 
     public static String uuid(NbtCompound data) {
-        return data.getString(ArsenalIds.ITEM_UUID).filter(s -> !s.isEmpty()).orElse(null);
+        return Nbt.string(data, ArsenalIds.ITEM_UUID).filter(s -> !s.isEmpty()).orElse(null);
     }
 
     /** Per-item setting overrides (stored as strings, parsed by the weapon's schema). */
     public static Map<String, Object> overrides(NbtCompound data) {
         Map<String, Object> out = new LinkedHashMap<>();
-        NbtCompound o = data.getCompound(ArsenalIds.ITEM_OVERRIDES).orElse(null);
+        NbtCompound o = Nbt.compound(data, ArsenalIds.ITEM_OVERRIDES).orElse(null);
         if (o == null) return out;
-        for (String k : o.getKeys()) o.getString(k).ifPresent(v -> out.put(k, v));
+        for (String k : o.getKeys()) Nbt.string(o, k).ifPresent(v -> out.put(k, v));
         return out;
     }
 
     public static void putOverrides(NbtCompound data, Map<String, ?> overrides) {
         if (overrides.isEmpty()) return;
-        NbtCompound o = data.getCompound(ArsenalIds.ITEM_OVERRIDES).orElseGet(NbtCompound::new);
+        NbtCompound o = Nbt.compound(data, ArsenalIds.ITEM_OVERRIDES).orElseGet(NbtCompound::new);
         overrides.forEach((k, v) -> o.putString(k, String.valueOf(v)));
         data.put(ArsenalIds.ITEM_OVERRIDES, o);
     }

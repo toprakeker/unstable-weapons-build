@@ -1,5 +1,7 @@
 package com.toprakeker.unstableweapons.weapon.resonator;
 
+import com.toprakeker.unstableweapons.compat.Entities;
+import com.toprakeker.unstableweapons.compat.Particles;
 import com.toprakeker.unstableweapons.UnstableWeapons;
 import com.toprakeker.unstableweapons.common.resonator.ResonatorHost;
 import com.toprakeker.unstableweapons.common.resonator.ResonatorRules;
@@ -15,13 +17,10 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.particle.BlockStateParticleEffect;
-import net.minecraft.particle.DustColorTransitionParticleEffect;
-import net.minecraft.particle.DustParticleEffect;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.particle.SculkChargeParticleEffect;
 import net.minecraft.particle.ShriekParticleEffect;
-import net.minecraft.particle.TintedParticleEffect;
 import net.minecraft.particle.VibrationParticleEffect;
 import net.minecraft.scoreboard.AbstractTeam;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -64,9 +63,9 @@ final class FabricResonatorHost implements ResonatorHost {
             case BLOCK_GROUND -> new BlockStateParticleEffect(ParticleTypes.BLOCK, ground);
             case BLOCK_SCULK -> new BlockStateParticleEffect(ParticleTypes.BLOCK, Blocks.SCULK.getDefaultState());
             case PILLAR_GROUND -> new BlockStateParticleEffect(ParticleTypes.DUST_PILLAR, ground);
-            case DUST -> new DustParticleEffect(k.rgb(), k.scale());
-            case DUST_FADE -> new DustColorTransitionParticleEffect(k.rgb(), k.rgb2(), k.scale());
-            case FLASH -> TintedParticleEffect.create(ParticleTypes.FLASH, 0xFF000000 | k.rgb());
+            case DUST -> Particles.dust(k.rgb(), k.scale());
+            case DUST_FADE -> Particles.dustFade(k.rgb(), k.rgb2(), k.scale());
+            case FLASH -> Particles.flash(0xFF000000 | k.rgb());
             case SHRIEK -> new ShriekParticleEffect(k.data());
             case VIBRATION -> new VibrationParticleEffect(new BlockPositionSource(new BlockPos(k.tx(), k.ty(), k.tz())), k.data());
         });
@@ -74,7 +73,7 @@ final class FabricResonatorHost implements ResonatorHost {
 
     @Override
     public void particle(Particle pe, double x, double y, double z, int count, double dx, double dy, double dz, double speed) {
-        w.spawnParticles(effect(pe), true, true, x, y, z, count, dx, dy, dz, speed);
+        Particles.spawn(w, effect(pe), x, y, z, count, dx, dy, dz, speed);
     }
 
     @Override
@@ -156,7 +155,7 @@ final class FabricResonatorHost implements ResonatorHost {
         public Outcome hit() {
             Entity attacker = blame && shooter != null && !shooter.isRemoved() ? shooter : null;
             int deaths = deaths(e);
-            boolean applied = e.damage(w, w.getDamageSources().sonicBoom(attacker), (float) p.damage());
+            boolean applied = Entities.damage(e, w, w.getDamageSources().sonicBoom(attacker), (float) p.damage());
             // players: the death statistic (a Carpet fake player is healed back to 20 inside its own death)
             if (!e.isAlive() || e.isRemoved() || deaths(e) > deaths) return Outcome.DEATH;
             return applied ? Outcome.SURVIVED : Outcome.BLOCKED;

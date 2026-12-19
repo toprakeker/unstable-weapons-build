@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.weapon;
 
+import com.toprakeker.unstableweapons.compat.Entities;
 import com.toprakeker.unstableweapons.common.settings.Settings;
 import com.toprakeker.unstableweapons.common.weapon.BossTypes;
 import com.toprakeker.unstableweapons.common.weapon.WeaponInfo;
@@ -38,7 +39,7 @@ public final class BossWeapon implements Weapon {
         int amount = s.getInt("amount");
         EntityType<?> et = switch (type) {
             case "wither" -> EntityType.WITHER;
-            case "creaking" -> EntityType.CREAKING;
+            case "creaking" -> Entities.creaking(); // null before 1.21.2: none spawned
             default -> EntityType.WARDEN;
         };
         double[] p = BossTypes.spawnPoint(req.block().getX(), req.block().getY(), req.block().getZ());
@@ -46,7 +47,7 @@ public final class BossWeapon implements Weapon {
         ThreadLocalRandom rng = ThreadLocalRandom.current();
         int spawned = 0;
         for (int i = 0; i < amount; i++) {
-            Entity e = et.create(world, SpawnReason.COMMAND);
+            Entity e = Entities.create(et, world, SpawnReason.COMMAND);
             if (e == null) continue;
             e.refreshPositionAndAngles(p[0], p[1], p[2], rng.nextFloat() * 360f, 0f);
             if (e instanceof MobEntity m) {

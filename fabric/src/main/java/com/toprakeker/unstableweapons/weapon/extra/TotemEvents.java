@@ -1,11 +1,12 @@
 package com.toprakeker.unstableweapons.weapon.extra;
 
+import com.toprakeker.unstableweapons.compat.Stacks;
+import com.toprakeker.unstableweapons.compat.Nbt;
 import com.toprakeker.unstableweapons.UnstableWeapons;
 import com.toprakeker.unstableweapons.common.weapon.WeaponKeys;
 import com.toprakeker.unstableweapons.core.ItemData;
 import com.toprakeker.unstableweapons.weapon.FireRequest;
 import com.toprakeker.unstableweapons.weapon.Weapon;
-import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
@@ -25,7 +26,7 @@ public final class TotemEvents {
     public static ItemStack findTotem(LivingEntity e) {
         for (Hand h : Hand.values()) {
             ItemStack s = e.getStackInHand(h);
-            if (s.contains(DataComponentTypes.DEATH_PROTECTION)) return s.copy();
+            if (Stacks.savesFromDeath(s)) return s.copy();
         }
         return null;
     }
@@ -41,7 +42,7 @@ public final class TotemEvents {
                 weapons.fire(w, new FireRequest(world, holder.getBlockPos(), holder.getEntityPos(), holder,
                         weapons.settingsFor(w, data), data, FireRequest.Source.OTHER));
             }
-            String link = data.getString(WeaponKeys.TOTEM_LINK).orElse("");
+            String link = Nbt.string(data, WeaponKeys.TOTEM_LINK).orElse("");
             if (!link.isEmpty()) BarrelStasis.onPop(world.getServer(), link, holder);
         } catch (RuntimeException ex) {
             UnstableWeapons.LOG.error("totem pop handling failed", ex);

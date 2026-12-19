@@ -1,11 +1,11 @@
 package com.toprakeker.unstableweapons.weapon;
 
+import com.toprakeker.unstableweapons.compat.Entities;
 import com.toprakeker.unstableweapons.common.config.ArsenalSchemas;
 import com.toprakeker.unstableweapons.common.settings.Settings;
 import com.toprakeker.unstableweapons.common.weapon.WeaponInfo;
 import com.toprakeker.unstableweapons.common.weapon.WeaponKeys;
 import com.toprakeker.unstableweapons.weapon.extra.WeaponSupport;
-import java.util.Set;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.math.BlockPos;
 
@@ -35,7 +35,7 @@ public final class StasisTotemWeapon implements Weapon {
         if (e == null) e = req.shooter();
         if (e == null) return FireResult.fail("stasis totem needs an entity to teleport (use as <entity>)");
         BlockPos dest = StasisWeapon.destination(req.itemData(), req.block());
-        e.teleport(req.world(), dest.getX() + 0.5, dest.getY(), dest.getZ() + 0.5, Set.of(), e.getYaw(), e.getPitch(), false);
+        Entities.teleport(e, req.world(), dest.getX() + 0.5, dest.getY(), dest.getZ() + 0.5, e.getYaw(), e.getPitch());
         return FireResult.ok(0, "teleported " + e.getName().getString() + " to " + dest.toShortString());
     }
 }

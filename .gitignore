@@ -8,3 +8,4 @@ ci-out/
 __pycache__/
 *.pyc
 reference/observed/raw/
+*.build.log

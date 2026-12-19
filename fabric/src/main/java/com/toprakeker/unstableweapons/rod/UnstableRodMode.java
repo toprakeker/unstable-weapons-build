@@ -1,5 +1,7 @@
 package com.toprakeker.unstableweapons.rod;
 
+import com.toprakeker.unstableweapons.compat.Entities;
+import com.toprakeker.unstableweapons.compat.Nbt;
 import com.toprakeker.unstableweapons.UnstableWeapons;
 import com.toprakeker.unstableweapons.common.ArsenalIds;
 import com.toprakeker.unstableweapons.common.rod.ArmedRod;
@@ -133,13 +135,13 @@ public final class UnstableRodMode implements RodMode {
     /** Fallback when the server lost the entry but the rod still carries its bobber position. */
     private ArmedRod fromItem(RodUse u, ServerPlayerEntity player) {
         NbtCompound d = u.data();
-        if (d.getString(ArsenalIds.ITEM_BOBBER_DIM).isEmpty()) return null;
+        if (Nbt.string(d, ArsenalIds.ITEM_BOBBER_DIM).isEmpty()) return null;
         ArmedRod r = book.arm(u.itemUuid(), player.getUuidAsString(), player.getName().getString(), u.weapon().id(),
-                d.getString(ArsenalIds.ITEM_BOBBER_DIM, "minecraft:overworld"), d.getDouble(ArsenalIds.ITEM_BOBBER_X, 0),
-                d.getDouble(ArsenalIds.ITEM_BOBBER_Y, 0), d.getDouble(ArsenalIds.ITEM_BOBBER_Z, 0));
-        if (d.getInt(ArsenalIds.ITEM_AIM_Y).isPresent()) {
-            r.aim(d.getString(ArsenalIds.ITEM_AIM_DIM, r.dim()), new int[] {d.getInt(ArsenalIds.ITEM_AIM_X, 0),
-                    d.getInt(ArsenalIds.ITEM_AIM_Y, 0), d.getInt(ArsenalIds.ITEM_AIM_Z, 0)});
+                Nbt.string(d, ArsenalIds.ITEM_BOBBER_DIM, "minecraft:overworld"), Nbt.decimal(d, ArsenalIds.ITEM_BOBBER_X, 0),
+                Nbt.decimal(d, ArsenalIds.ITEM_BOBBER_Y, 0), Nbt.decimal(d, ArsenalIds.ITEM_BOBBER_Z, 0));
+        if (Nbt.integer(d, ArsenalIds.ITEM_AIM_Y).isPresent()) {
+            r.aim(Nbt.string(d, ArsenalIds.ITEM_AIM_DIM, r.dim()), new int[] {Nbt.integer(d, ArsenalIds.ITEM_AIM_X, 0),
+                    Nbt.integer(d, ArsenalIds.ITEM_AIM_Y, 0), Nbt.integer(d, ArsenalIds.ITEM_AIM_Z, 0)});
         }
         r.land();
         return r;
@@ -153,7 +155,7 @@ public final class UnstableRodMode implements RodMode {
             if (!prev.getCommandTags().contains(BOBBER_TAG)) prev.discard();
             player.fishHook = null;
         }
-        ActionResult r = Items.FISHING_ROD.use(u.world(), player, u.hand()); // vanilla cast: sound, stats, lure/luck
+        ActionResult r = Entities.use(Items.FISHING_ROD, u.world(), player, u.hand()); // vanilla cast: sound, stats, lure/luck
         FishingBobberEntity hook = player.fishHook;
         if (hook == null) return r;
         player.fishHook = null; // detached: the next cast (any rod) starts a fresh bobber
@@ -427,7 +429,7 @@ public final class UnstableRodMode implements RodMode {
     private void spawnMarker(ArmedRod r, ServerPlayerEntity owner) {
         ServerWorld world = (ServerWorld) owner.getEntityWorld();
         FishingBobberEntity prev = owner.fishHook;
-        FishingBobberEntity b = new FishingBobberEntity(owner, world, 0, 0);
+        FishingBobberEntity b = Entities.bobber(owner, world);
         owner.fishHook = prev;
         b.refreshPositionAndAngles(r.x(), r.y(), r.z(), 0, 0);
         b.setVelocity(Vec3d.ZERO);

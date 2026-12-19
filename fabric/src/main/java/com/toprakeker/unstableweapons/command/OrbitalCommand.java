@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.command;
 
+import com.toprakeker.unstableweapons.compat.Texts;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -34,7 +35,6 @@ import net.minecraft.command.argument.BlockPosArgumentType;
 import net.minecraft.command.argument.EntityArgumentType;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.Registries;
 import net.minecraft.server.command.CommandManager;
@@ -42,7 +42,6 @@ import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
-import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 
@@ -278,8 +277,8 @@ public final class OrbitalCommand {
             Formatting color = Formatting.byName(s.color());
             out.append(Text.literal(s.text()).styled(st -> {
                 var r = st.withColor(color == null ? Formatting.WHITE : color);
-                if (s.suggest() != null) r = r.withClickEvent(new net.minecraft.text.ClickEvent.SuggestCommand(s.suggest()));
-                if (s.hover() != null) r = r.withHoverEvent(new net.minecraft.text.HoverEvent.ShowText(Text.literal(s.hover())));
+                if (s.suggest() != null) r = r.withClickEvent(Texts.suggest(s.suggest()));
+                if (s.hover() != null) r = r.withHoverEvent(Texts.showText(Text.literal(s.hover())));
                 return r;
             }));
         }

@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.core;
 
+import com.toprakeker.unstableweapons.compat.Nbt;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import net.minecraft.nbt.NbtCompound;
@@ -43,15 +44,15 @@ public final class NbtMaps {
             if (e instanceof NbtCompound inner) {
                 m.put(k, fromNbt(inner));
             } else if (e.getType() == NbtElement.STRING_TYPE) {
-                e.asString().ifPresent(s -> m.put(k, s));
+                Nbt.asString(e).ifPresent(s -> m.put(k, s));
             } else if (e.getType() == NbtElement.BYTE_TYPE) {
-                e.asByte().ifPresent(b -> m.put(k, b != 0));
+                Nbt.asByte(e).ifPresent(b -> m.put(k, b != 0));
             } else if (e.getType() == NbtElement.INT_TYPE) {
-                e.asInt().ifPresent(i -> m.put(k, i));
+                Nbt.asInt(e).ifPresent(i -> m.put(k, i));
             } else if (e.getType() == NbtElement.LONG_TYPE) {
-                e.asLong().ifPresent(l -> m.put(k, l));
+                Nbt.asLong(e).ifPresent(l -> m.put(k, l));
             } else {
-                e.asNumber().ifPresent(n -> m.put(k, n.doubleValue()));
+                Nbt.asNumber(e).ifPresent(n -> m.put(k, n.doubleValue()));
             }
         }
         return m;

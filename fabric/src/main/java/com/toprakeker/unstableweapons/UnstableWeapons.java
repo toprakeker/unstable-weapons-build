@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons;
 
+import com.toprakeker.unstableweapons.compat.Events;
 import com.toprakeker.unstableweapons.command.OConfigCommand;
 import com.toprakeker.unstableweapons.command.OrbitalCommand;
 import com.toprakeker.unstableweapons.common.ArsenalIds;
@@ -30,10 +31,7 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.ActionResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -101,10 +99,7 @@ public final class UnstableWeapons implements ModInitializer {
         WitherCannonWeapon wither = (WitherCannonWeapon) weapons.get("wither");
 
         com.toprakeker.unstableweapons.weapon.extra.WeaponHooks.init(); // before RodHandler: hook memory, weapon ticks
-        UseItemCallback.EVENT.register((player, world, hand) -> {
-            if (world.isClient() || !(player instanceof ServerPlayerEntity sp)) return ActionResult.PASS;
-            return rods.onUse(sp, (ServerWorld) world, hand);
-        });
+        Events.useItem(rods::onUse);
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             TotemLockout.tick();
             scheduler.tick(server);
@@ -115,6 +110,12 @@ public final class UnstableWeapons implements ModInitializer {
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             profiles.clear();
             rodModes.all().forEach(m -> m.onServerStarted(server));
+            // version-port check (-Dunstableweapons.mixinAudit=true): apply every mixin now, so a target that
+            // changed in this Minecraft version fails at boot instead of the first time its class loads
+            if (Boolean.getBoolean("unstableweapons.mixinAudit")) {
+                org.spongepowered.asm.mixin.MixinEnvironment.getCurrentEnvironment().audit();
+                LOG.info("mixin audit done");
+            }
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             rodModes.all().forEach(m -> m.onServerStopping(server));

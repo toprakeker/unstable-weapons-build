@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.global;
 
+import com.toprakeker.unstableweapons.compat.Nbt;
 import com.toprakeker.unstableweapons.UnstableWeapons;
 import com.toprakeker.unstableweapons.common.ArsenalIds;
 import com.toprakeker.unstableweapons.common.global.GlobalKeys;
@@ -29,11 +30,11 @@ public final class OwnerBinding {
     }
 
     public static String owner(NbtCompound data) {
-        return data.getString(ArsenalIds.ITEM_OWNER).filter(s -> !s.isEmpty()).orElse(null);
+        return Nbt.string(data, ArsenalIds.ITEM_OWNER).filter(s -> !s.isEmpty()).orElse(null);
     }
 
     public static String ownerName(NbtCompound data) {
-        return data.getString(ArsenalIds.ITEM_OWNER_NAME).orElse(null);
+        return Nbt.string(data, ArsenalIds.ITEM_OWNER_NAME).orElse(null);
     }
 
     /** Sets the owner (give / link). */

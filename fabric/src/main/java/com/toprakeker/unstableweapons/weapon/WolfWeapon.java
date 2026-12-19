@@ -1,11 +1,11 @@
 package com.toprakeker.unstableweapons.weapon;
 
+import com.toprakeker.unstableweapons.compat.Wolves;
 import com.toprakeker.unstableweapons.common.ArsenalIds;
 import com.toprakeker.unstableweapons.common.settings.Settings;
 import com.toprakeker.unstableweapons.common.weapon.BuiltinWeapons;
 import com.toprakeker.unstableweapons.common.weapon.WeaponInfo;
 import java.util.concurrent.ThreadLocalRandom;
-import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.attribute.EntityAttributes;
@@ -61,10 +61,10 @@ public final class WolfWeapon implements Weapon {
         for (int i = 0; i < amount; i++) {
             WolfEntity wolf = new WolfEntity(EntityType.WOLF, world);
             wolf.refreshPositionAndAngles(at.x, at.y, at.z, 0f, 0f);
-            if (owner != null) wolf.setTamedBy(owner);
+            if (owner != null) Wolves.tame(wolf, owner);
             wolf.getAttributeInstance(EntityAttributes.MAX_HEALTH).setBaseValue(40.0);
             wolf.setHealth(40.0f);
-            wolf.setComponent(DataComponentTypes.WOLF_COLLAR, DyeColor.RED);
+            Wolves.collar(wolf, DyeColor.RED);
             if (armor) wolf.equipStack(EquipmentSlot.BODY, new ItemStack(Items.WOLF_ARMOR));
             for (var ef : effects) {
                 var entry = net.minecraft.registry.Registries.STATUS_EFFECT.getEntry(net.minecraft.util.Identifier.of(ef.id()));

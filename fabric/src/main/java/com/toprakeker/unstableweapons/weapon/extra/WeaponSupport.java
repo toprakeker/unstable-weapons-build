@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.weapon.extra;
 
+import com.toprakeker.unstableweapons.compat.Nbt;
 import com.toprakeker.unstableweapons.UnstableWeapons;
 import com.toprakeker.unstableweapons.common.weapon.WeaponKeys;
 import com.toprakeker.unstableweapons.weapon.FireRequest;
@@ -33,7 +34,7 @@ public final class WeaponSupport {
 
     /** The entity named by the item data's "subject" (hooked entity / debug fire "as"), or null. */
     public static Entity subject(FireRequest req) {
-        String s = req.itemData().getString(WeaponKeys.SUBJECT).orElse("");
+        String s = Nbt.string(req.itemData(), WeaponKeys.SUBJECT).orElse("");
         if (s.isEmpty()) return null;
         try {
             return entity(req.world().getServer(), UUID.fromString(s));
