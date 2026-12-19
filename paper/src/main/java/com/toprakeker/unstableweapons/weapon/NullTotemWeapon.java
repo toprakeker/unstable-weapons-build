@@ -69,11 +69,16 @@ public final class NullTotemWeapon implements Weapon {
         double y = world.getMinHeight() - 1;
         int n = 0;
         for (double[] o : VoidRule.windChargeOffsets(count, ThreadLocalRandom.current())) {
-            Fireball c = Compat.spawn(world, new Location(world, x + o[0], y, z + o[2]), type, wc -> {
-                Compat.stopAcceleration(wc);
-                wc.setVelocity(new Vector(0, VoidRule.WIND_CHARGE_VY, 0));
-                wc.addScoreboardTag(WeaponKeys.NULL_CHARGE_TAG);
-            });
+            Fireball c;
+            try {
+                c = Compat.spawn(world, new Location(world, x + o[0], y, z + o[2]), type, wc -> {
+                    Compat.stopAcceleration(wc);
+                    wc.setVelocity(new Vector(0, VoidRule.WIND_CHARGE_VY, 0));
+                    wc.addScoreboardTag(WeaponKeys.NULL_CHARGE_TAG);
+                });
+            } catch (IllegalArgumentException notEnabled) {
+                return n; // 1.20.5 / 1.20.6: wind charges are an experimental feature, off unless the world enables it
+            }
             if (c.isValid()) n++;
         }
         return n;

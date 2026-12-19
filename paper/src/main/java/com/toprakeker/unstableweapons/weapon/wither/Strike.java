@@ -134,7 +134,7 @@ final class Strike {
                 WitherSkull skull = Compat.spawn(world, apex, WitherSkull.class, s -> {
                     s.setCharged(true); // blue skulls break obsidian like a Wither's
                     SkullPush.apply(s, dir, push); // may reset the motion, so set the velocity after it
-                    s.setVelocity(dir.clone().multiply(speed));
+                    Compat.setMotion(s, dir.clone().multiply(speed)); // UW: Paper 1.20.2 fireball velocity (was s.setVelocity)
                     s.setIsIncendiary(false);
                     s.setYield(0f);
                     s.addScoreboardTag(ArsenalIds.WITHER_SKULL_TAG); // UW: own tag (was CannonItem.TAG "nexus_wither_cannon")
@@ -160,7 +160,7 @@ final class Strike {
                     // off its bowl lane by more than ~5 degrees: an explosion pushed it. Count it and put it back
                     if (v.lengthSquared() > 1.0e-6 && v.clone().normalize().dot(dirs.get(k)) < 0.996) {
                         if (strayed.add(s)) strays++;
-                        s.setVelocity(dirs.get(k).clone().multiply(speed));
+                        Compat.setMotion(s, dirs.get(k).clone().multiply(speed)); // UW: was s.setVelocity
                     }
                 }
                 if (!s.isValid()) {
@@ -174,7 +174,7 @@ final class Strike {
                     alive = true;
                     // Cosmetic: Paper API has no position packets, so resync the velocity every tick (motion
                     // unchanged); vanilla only does it every 10 ticks and clients guess in between.
-                    s.setVelocity(s.getVelocity());
+                    Compat.setMotion(s, s.getVelocity()); // UW: was s.setVelocity
                 }
             }
             if (alive && t > maxTicks) { // stuck in an unloaded chunk or flew off: clean up

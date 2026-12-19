@@ -99,7 +99,7 @@ public final class CombatListener implements Listener {
         for (Entity en : at.getWorld().getNearbyEntities(at, r, r, r)) {
             if (!(en instanceof WitherSkull)) continue;
             Vector lane = WitherCannonAccess.LANE.get(en.getUniqueId());
-            if (lane != null) en.setVelocity(lane);
+            if (lane != null) com.toprakeker.unstableweapons.compat.Compat.setMotion(en, lane); // skull motion (Paper 1.20.2)
         }
     }
 

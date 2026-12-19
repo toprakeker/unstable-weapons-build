@@ -156,6 +156,50 @@ public final class Compat {
         if (SET_ACCELERATION != null) invoke(SET_ACCELERATION, f, new org.bukkit.util.Vector(0, 0, 0));
     }
 
+    private static volatile MethodHandle entitySetVelocity; // CraftEntity.setVelocity, called non-virtually
+    private static volatile Boolean fireballVelocityIsPush;
+
+    /**
+     * entity.setVelocity(v) as motion. Paper 1.20.2 only: CraftFireball.setVelocity writes the fireball's push
+     * (power) instead of its motion, so there the plain CraftEntity.setVelocity is called on the fireball.
+     */
+    public static void setMotion(Entity e, org.bukkit.util.Vector v) {
+        if (e instanceof org.bukkit.entity.Fireball && fireballPush(e)) {
+            try {
+                entitySetVelocity.invoke(e, v);
+                return;
+            } catch (Throwable t) {
+                fireballVelocityIsPush = false; // keep the API call from now on
+            }
+        }
+        e.setVelocity(v);
+    }
+
+    private static boolean fireballPush(Entity e) {
+        Boolean known = fireballVelocityIsPush;
+        if (known != null) return known;
+        boolean push = false;
+        try {
+            Class<?> declaring = e.getClass().getMethod("setVelocity", org.bukkit.util.Vector.class).getDeclaringClass();
+            if (declaring.getSimpleName().equals("CraftFireball")) {
+                Class<?> craftEntity = declaring;
+                while (craftEntity != null && !craftEntity.getSimpleName().equals("CraftEntity")) {
+                    craftEntity = craftEntity.getSuperclass();
+                }
+                if (craftEntity != null) {
+                    entitySetVelocity = MethodHandles.privateLookupIn(declaring, MethodHandles.lookup())
+                            .findSpecial(craftEntity, "setVelocity",
+                                    MethodType.methodType(void.class, org.bukkit.util.Vector.class), declaring);
+                    push = true;
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            push = false;
+        }
+        fireballVelocityIsPush = push;
+        return push;
+    }
+
     /** max_health (generic.max_health before 1.21.2). */
     public static Attribute maxHealth() {
         Attribute a = Registry.ATTRIBUTE.get(NamespacedKey.minecraft("max_health"));
