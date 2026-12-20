@@ -70,6 +70,15 @@ public final class ArsenalConfig {
                     v = copy;
                 }
             }
+            if (e.getKey().equals(com.toprakeker.unstableweapons.common.airdefense.AirDefenseSettings.SYSTEM) && v instanceof Map<?, ?> am) {
+                Map<String, Object> copy = new LinkedHashMap<>();
+                am.forEach((k, val) -> copy.put(String.valueOf(k), val));
+                List<String> notes = com.toprakeker.unstableweapons.common.airdefense.AirDefenseSettings.upgrade030(copy);
+                if (!notes.isEmpty()) {
+                    warnings.addAll(notes);
+                    v = copy;
+                }
+            }
             warnings.addAll(e.getValue().load(v instanceof Map<?, ?> vm ? (Map<String, ?>) vm : null));
         }
         for (Object k : sys.keySet()) if (!systems.containsKey(String.valueOf(k))) warnings.add("unknown system '" + k + "' ignored");

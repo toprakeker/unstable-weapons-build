@@ -144,6 +144,38 @@ class AirDefenseTest {
     }
 
     @Test
+    void a030ConfigGetsTheNerfButKeepsChangedValues() {
+        Map<String, Object> saved = new java.util.LinkedHashMap<>();
+        saved.put("rate", 2000.0);
+        saved.put("power", 4.0);
+        saved.put("ignoreCooldown", true);
+        saved.put("knockback", 1.0);
+        saved.put("radius", 30.0);
+        ArsenalConfig c = new ArsenalConfig();
+        List<String> w = c.fromTree(Map.of("systems", Map.of("airdefense", saved)));
+        Settings ad = c.system("airdefense");
+        assertFalse(ad.getBool("ignoreCooldown"), "0.3.0 default dropped: " + w);
+        assertEquals(0.7, ad.getDouble("knockback"));
+        assertEquals(30.0, ad.getDouble("radius"), "a changed value stays");
+        assertEquals(2.0, ad.getDouble("popInterval"));
+        assertEquals(2, w.size(), w.toString());
+
+        Map<String, Object> changed = new java.util.LinkedHashMap<>(saved);
+        changed.put("knockback", 2.5);
+        ArsenalConfig c2 = new ArsenalConfig();
+        c2.fromTree(Map.of("systems", Map.of("airdefense", changed)));
+        assertEquals(2.5, c2.system("airdefense").getDouble("knockback"), "set by the admin: kept");
+
+        // a 0.3.1 file (has popInterval) is loaded as it is, Heavy included
+        ArsenalConfig c3 = new ArsenalConfig();
+        c3.system("airdefense").applyPreset("heavy");
+        ArsenalConfig c4 = new ArsenalConfig();
+        assertTrue(c4.fromTree(c3.toTree()).isEmpty());
+        assertTrue(c4.system("airdefense").getBool("ignoreCooldown"));
+        assertEquals(1.0, c4.system("airdefense").getDouble("knockback"));
+    }
+
+    @Test
     void presetGiveOverrideSingleKeysWin() {
         Settings item = defaults().withOverrides(Map.of("preset", "heavy", "knockback", "0.2"));
         assertTrue(item.getBool("ignoreCooldown"));

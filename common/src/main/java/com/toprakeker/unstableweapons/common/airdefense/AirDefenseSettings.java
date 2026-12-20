@@ -146,6 +146,26 @@ public final class AirDefenseSettings {
         }
     }
 
+    /**
+     * A config saved by 0.3.0 holds every key, so its old defaults (ignoreCooldown true, knockback 1.0) would pin the
+     * 0.3.0 numbers over the 0.3.1 nerf. Such a section has no {@code popInterval}: values equal to the 0.3.0 defaults
+     * are dropped (the new defaults apply), changed values are kept. @return notes for the log (empty: nothing done)
+     */
+    public static List<String> upgrade030(Map<String, Object> saved) {
+        List<String> notes = new java.util.ArrayList<>();
+        if (saved == null || saved.isEmpty() || saved.containsKey(POP_INTERVAL)) return notes;
+        Map<String, Object> old = Map.of(IGNORE_COOLDOWN, Boolean.TRUE, KNOCKBACK, 1.0);
+        for (Map.Entry<String, Object> e : old.entrySet()) {
+            Object v = saved.get(e.getKey());
+            if (v != null && String.valueOf(v).equalsIgnoreCase(String.valueOf(e.getValue()))
+                    || v instanceof Number n && e.getValue() instanceof Double d && n.doubleValue() == d) {
+                saved.remove(e.getKey());
+                notes.add(SYSTEM + ": " + e.getKey() + " was the 0.3.0 default " + v + ", now the 0.3.1 default (preset Normal)");
+            }
+        }
+        return notes;
+    }
+
     public static Params params(Settings s) {
         double a1 = s.getDouble(MIN_ALT), a2 = s.getDouble(MAX_ALT);
         double s1 = s.getDouble(SPEED_MIN), s2 = s.getDouble(SPEED_MAX);
