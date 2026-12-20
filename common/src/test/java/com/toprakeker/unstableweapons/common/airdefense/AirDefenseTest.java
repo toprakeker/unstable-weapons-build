@@ -51,8 +51,13 @@ class AirDefenseTest {
         assertEquals(10.0, v.getDouble("duration"));
         assertEquals(4.0, v.getDouble("power"));
         assertEquals("airborne", v.getString("hurt"));
-        assertTrue(v.getBool("ignoreCooldown"));
-        assertEquals(1.0, v.getDouble("knockback"));
+        assertFalse(v.getBool("ignoreCooldown"), "0.3.1: vanilla hurt cooldown");
+        assertEquals(0.7, v.getDouble("knockback"));
+        assertEquals(0.6, v.getDouble("damageScale"));
+        assertEquals(2.0, v.getDouble("popInterval"));
+        assertEquals(0, v.getInt("maxPopsPerTarget"));
+        assertTrue(v.getBool("protectShooter"));
+        assertFalse(v.getBool("protectTeam"));
         assertEquals(6, v.getInt("soundEvery"));
         assertEquals("large", v.getString("particle"));
         assertEquals(2, v.getInt("smoke"));
@@ -82,6 +87,79 @@ class AirDefenseTest {
         assertNull(v.set("ignoreCooldown", "false"));
         assertNull(v.set("radius", "160"));
         assertNotNull(v.set("radius", "161"));
+        assertNotNull(v.set("popInterval", "-0.5"));
+        assertNotNull(v.set("popInterval", "61"));
+        assertNull(v.set("popInterval", "0"));
+        assertNull(v.set("popInterval", "3.5"));
+        assertNotNull(v.set("damageScale", "-0.1"));
+        assertNotNull(v.set("damageScale", "11"));
+        assertNull(v.set("damageScale", "0.25"));
+        assertNotNull(v.set("maxPopsPerTarget", "-1"));
+        assertNotNull(v.set("maxPopsPerTarget", "1.5"));
+        assertNull(v.set("maxPopsPerTarget", "3"));
+        assertNotNull(v.set("protectShooter", "sometimes"));
+        assertNull(v.set("protectTeam", "true"));
+        AirDefenseSettings.Params p = AirDefenseSettings.params(v);
+        assertEquals(70, p.popIntervalTicks(), "3.5 s");
+        assertEquals(0.25, p.damageScale());
+        assertEquals(3, p.maxPops());
+        assertTrue(p.protectShooter());
+        assertTrue(p.protectTeam());
+    }
+
+    // ------------------------------------------------------------------ presets
+
+    @Test
+    void presetsSetTheDamageGroupAndNormalIsTheDefault() {
+        SettingsSchema s = ArsenalSchemas.SYSTEMS.get(AirDefenseSettings.SYSTEM);
+        assertEquals(List.of("light", "normal", "heavy"), s.presets().stream().map(SettingsSchema.Preset::name).toList());
+        Settings v = defaults();
+        assertTrue(s.matches(s.preset("normal"), v), "the defaults are the Normal preset");
+        assertFalse(s.matches(s.preset("heavy"), v));
+
+        assertNull(v.applyPreset("HEAVY"), "case-insensitive");
+        assertTrue(v.getBool("ignoreCooldown"));
+        assertEquals(0.0, v.getDouble("popInterval"));
+        assertEquals(1.0, v.getDouble("damageScale"));
+        assertEquals(1.0, v.getDouble("knockback"));
+        assertEquals(4.0, v.getDouble("power"));
+        assertEquals(0, v.getInt("maxPopsPerTarget"));
+        assertEquals(2000.0, v.getDouble("rate"), "visuals untouched");
+        assertTrue(v.getBool("protectShooter"), "who is protected is not part of a preset");
+        AirDefenseSettings.Params heavy = AirDefenseSettings.params(v);
+        assertEquals(0, heavy.popIntervalTicks(), "Heavy = 0.3.0: no pop limit");
+
+        assertNull(v.applyPreset("light"));
+        assertEquals(3.0, v.getDouble("power"));
+        assertEquals(0.35, v.getDouble("damageScale"));
+        assertEquals(4.0, v.getDouble("popInterval"));
+        assertEquals(2, v.getInt("maxPopsPerTarget"));
+        assertFalse(v.getBool("ignoreCooldown"));
+        assertTrue(s.matches(s.preset("light"), v));
+
+        assertNotNull(v.applyPreset("insane"));
+        assertTrue(s.matches(s.preset("light"), v), "an unknown preset changes nothing");
+        v.reset();
+        assertTrue(s.matches(s.preset("normal"), v));
+    }
+
+    @Test
+    void presetGiveOverrideSingleKeysWin() {
+        Settings item = defaults().withOverrides(Map.of("preset", "heavy", "knockback", "0.2"));
+        assertTrue(item.getBool("ignoreCooldown"));
+        assertEquals(1.0, item.getDouble("damageScale"));
+        assertEquals(0.2, item.getDouble("knockback"), "a key given with the preset wins");
+        Settings bad = defaults().withOverrides(Map.of("preset", "nope", "rate", "500"));
+        assertEquals(0.6, bad.getDouble("damageScale"), "unknown preset ignored");
+        assertEquals(500, bad.getDouble("rate"));
+    }
+
+    @Test
+    void presetValuesAreCheckedWhenTheSchemaIsBuilt() {
+        SettingsSchema s = new SettingsSchema("x").add(SettingKey.integer("n", 1, 0, 5, "n"));
+        assertThrows(IllegalArgumentException.class, () -> s.preset("a", "A", "minecraft:stone", "a", Map.of("n", "9")));
+        assertThrows(IllegalArgumentException.class, () -> s.preset("b", "B", "minecraft:stone", "b", Map.of("m", "1")));
+        assertThrows(IllegalArgumentException.class, () -> new SettingsSchema("y").add(SettingKey.integer("preset", 1, 0, 5, "p")));
     }
 
     @Test
@@ -127,6 +205,14 @@ class AirDefenseTest {
             assertFalse(l.name().contains("."), k.path() + " has a plain name");
         }
         assertEquals("Cloud height", SettingLabels.of(AirDefenseSettings.SYSTEM, s.get("maxAlt")).name());
+        for (String k : List.of("popInterval", "damageScale", "maxPopsPerTarget", "protectShooter", "protectTeam", "hurt",
+                "knockback", "power", "duration", "rate", "radius", "minAlt", "maxAlt", "launchHeight", "cone", "speedMin",
+                "speedMax", "fuseMin", "fuseMax", "mode", "aim", "particle", "smoke", "soundEvery", "maxAlive", "ignoreCooldown", "delay")) {
+            assertNotNull(s.get(k), k);
+            assertNotNull(SettingLabels.LABELS_FOR_TESTS.get(AirDefenseSettings.SYSTEM + ":" + k), k + " has a hand-written label");
+        }
+        assertEquals(SettingLabels.Unit.SECONDS, SettingLabels.of(AirDefenseSettings.SYSTEM, s.get("popInterval")).unit());
+        assertEquals(SettingLabels.Unit.TIMES, SettingLabels.of(AirDefenseSettings.SYSTEM, s.get("damageScale")).unit());
     }
 
     // ------------------------------------------------------------------ geometry
@@ -189,6 +275,85 @@ class AirDefenseTest {
     }
 
     @Test
+    void shooterAndTeamRules() {
+        assertTrue(AirDefenseMath.shielded(true, false, true, false), "protectShooter spares the shooter");
+        assertFalse(AirDefenseMath.shielded(false, false, true, false), "off: the shooter is hit like anyone");
+        assertFalse(AirDefenseMath.shielded(true, false, false, true), "teammates are hit unless protectTeam");
+        assertTrue(AirDefenseMath.shielded(true, true, false, true));
+        assertFalse(AirDefenseMath.shielded(false, true, true, true), "protectTeam alone does not cover the shooter");
+        assertFalse(AirDefenseMath.shielded(true, true, false, false), "strangers are never shielded");
+        assertEquals(57f * 0.6f, AirDefenseMath.scaledDamage(4f, 0, 1, 0.6), 1e-4);
+        assertEquals(0f, AirDefenseMath.scaledDamage(4f, 0, 1, 0));
+    }
+
+    // ------------------------------------------------------------------ pop limiter
+
+    /** Host whose every blast hits one entity, which pops a totem whenever the field does not spare it. */
+    static final class PopHost extends FakeHost {
+        final List<Long> popTicks = new ArrayList<>();
+        @Override public void blast(AirDefenseField f, double x, double y, double z, boolean sound) {
+            blasts++;
+            for (String id : new String[] {"u-a", "u-b"}) {
+                if (f.spares(id)) continue;
+                f.hit(id);
+                AirDefenseField.onTotemPop(id, id);
+                if (id.equals("u-a")) popTicks.add(AirDefenseField.clock());
+            }
+        }
+    }
+
+    @Test
+    void popIntervalLimitsPopsPerEntity() {
+        Settings v = defaults(); // popInterval 2 s
+        v.set("duration", "10");
+        PopHost h = new PopHost();
+        AirDefenseField f = AirDefenseField.start(h, AirDefenseSettings.params(v), 0, 0, 0, new Random(11));
+        run(2000);
+        // blasts from tick ~8 to ~240: a pop every 40 ticks at most
+        for (int i = 1; i < h.popTicks.size(); i++) assertTrue(h.popTicks.get(i) - h.popTicks.get(i - 1) >= 40, "gap " + h.popTicks);
+        assertTrue(f.popsOf("u-a") >= 5 && f.popsOf("u-a") <= 7, "about one pop per 2 s: " + f.popsOf("u-a"));
+        assertEquals(f.popsOf("u-a"), f.popsOf("u-b"), "each entity has its own interval");
+        assertTrue(f.spared() > 10_000, "the blasts in between are spared: " + f.spared());
+        assertTrue(h.summary.contains(", spared "), h.summary);
+    }
+
+    @Test
+    void heavyHasNoLimitAndMaxPopsCaps() {
+        Settings v = defaults();
+        v.applyPreset("heavy");
+        PopHost h = new PopHost();
+        AirDefenseField f = AirDefenseField.start(h, AirDefenseSettings.params(v), 0, 0, 0, new Random(12));
+        run(2000);
+        assertEquals(20_000, f.popsOf("u-a"), "0.3.0: no limit in the field itself (vanilla lockout does the rest)");
+        assertEquals(0, f.spared());
+
+        Settings c = defaults();
+        c.set("maxPopsPerTarget", "3");
+        c.set("popInterval", "0.5");
+        PopHost h2 = new PopHost();
+        AirDefenseField f2 = AirDefenseField.start(h2, AirDefenseSettings.params(c), 0, 0, 0, new Random(13));
+        run(2000);
+        assertEquals(3, f2.popsOf("u-a"), "capped per fountain");
+        assertEquals(3, f2.popsOf("u-b"));
+    }
+
+    @Test
+    void intervalIsSharedByFountainsAndForgottenWhenAllAreDone() {
+        Settings v = defaults();
+        v.set("popInterval", "60");
+        v.set("duration", "1");
+        PopHost h1 = new PopHost(), h2 = new PopHost();
+        AirDefenseField a = AirDefenseField.start(h1, AirDefenseSettings.params(v), 0, 0, 0, new Random(14));
+        AirDefenseField b = AirDefenseField.start(h2, AirDefenseSettings.params(v), 0, 0, 0, new Random(15));
+        run(2000);
+        assertEquals(1, a.popsOf("u-a") + b.popsOf("u-a"), "one pop in 60 s across both fountains");
+        PopHost h3 = new PopHost();
+        AirDefenseField c = AirDefenseField.start(h3, AirDefenseSettings.params(v), 0, 0, 0, new Random(16));
+        run(2000);
+        assertEquals(1, c.popsOf("u-a"), "a new fountain after the others are done starts fresh");
+    }
+
+    @Test
     void vanillaExplosionNumbers() {
         assertEquals(57f, AirDefenseMath.damage(4f, 0, 1), 1e-4, "point blank TNT: 57 (before difficulty / armor)");
         assertEquals(0f, AirDefenseMath.damage(4f, 8.01, 1));
@@ -204,7 +369,7 @@ class AirDefenseTest {
     // ------------------------------------------------------------------ the fountain
 
     /** Fake platform: counts spawns, removals, blasts. */
-    static final class FakeHost implements AirDefenseField.Host {
+    static class FakeHost implements AirDefenseField.Host {
         int spawned, discarded, blasts, sparks;
         final List<double[]> at = new ArrayList<>();
         String summary;

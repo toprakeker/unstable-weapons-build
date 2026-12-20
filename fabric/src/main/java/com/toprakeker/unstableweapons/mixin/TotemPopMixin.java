@@ -26,6 +26,6 @@ public abstract class TotemPopMixin {
         TotemLockout.popped(self.getUuid());
         lastDamageTaken = TotemLockout.LAST_DAMAGE;
         self.timeUntilRegen = TotemLockout.holdTicks(self.timeUntilRegen, 20);
-        com.toprakeker.unstableweapons.common.airdefense.AirDefenseField.onTotemPop(self.getName().getString()); // Air Defense pop count
+        com.toprakeker.unstableweapons.common.airdefense.AirDefenseField.onTotemPop(self.getUuid().toString(), self.getName().getString()); // Air Defense pop count
     }
 }

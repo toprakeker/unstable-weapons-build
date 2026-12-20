@@ -86,6 +86,21 @@ public final class Settings {
         values.put(k.path(), k.defaultValue());
     }
 
+    /**
+     * Sets every value of a preset of the schema. @return null on success, else the error (nothing changed)
+     */
+    public String applyPreset(String name) {
+        SettingsSchema.Preset p = schema.preset(name);
+        if (p == null) {
+            List<String> names = new ArrayList<>();
+            for (SettingsSchema.Preset q : schema.presets()) names.add(q.name());
+            return names.isEmpty() ? schema.id() + " has no presets"
+                    : "Unknown preset '" + name + "'! Use one of: " + String.join(", ", names);
+        }
+        for (Map.Entry<String, String> e : p.values().entrySet()) values.put(e.getKey(), schema.get(e.getKey()).parse(e.getValue()));
+        return null;
+    }
+
     /** Snapshot for persistence: path -> Boolean / Integer / Double / String, in declaration order. */
     public Map<String, Object> toMap() {
         return new LinkedHashMap<>(values);
@@ -128,7 +143,12 @@ public final class Settings {
     public Settings withOverrides(Map<String, ?> overrides) {
         Settings s = copy();
         if (overrides == null) return s;
+        // "preset=heavy" first, so single keys given with it win whatever the map order
         for (Map.Entry<String, ?> e : overrides.entrySet()) {
+            if ("preset".equalsIgnoreCase(e.getKey()) && e.getValue() != null) s.applyPreset(String.valueOf(e.getValue()));
+        }
+        for (Map.Entry<String, ?> e : overrides.entrySet()) {
+            if ("preset".equalsIgnoreCase(e.getKey())) continue;
             SettingKey k = schema.get(e.getKey());
             if (k == null && e.getKey() != null) {
                 // Paper stores item overrides as NamespacedKeys, which are lower case: "flightticks" = "flightTicks"

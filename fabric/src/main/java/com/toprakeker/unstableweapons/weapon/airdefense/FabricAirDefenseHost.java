@@ -9,10 +9,13 @@ import com.toprakeker.unstableweapons.compat.Particles;
 import com.toprakeker.unstableweapons.weapon.extra.WeaponSupport;
 import java.util.List;
 import java.util.Random;
+import java.util.UUID;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.TntEntity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.particle.ParticleTypes;
+import net.minecraft.scoreboard.AbstractTeam;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
@@ -26,7 +29,9 @@ import net.minecraft.world.RaycastContext;
  * Fabric side of a fountain. TNT entities fly without block collision (no-clip: in the open sky this changes
  * nothing, and it skips the collision work of thousands of entities); the blast is our own, cheaper than a vanilla
  * explosion: no block rays at all (blocks never break), only living entities near the blast that the hurt rule
- * picks get vanilla explosion damage (exposure, distance) and knockback. Damage has no attacker, like nuke TNT.
+ * picks get vanilla explosion damage (exposure, distance, times damageScale) and knockback. Damage has no attacker,
+ * like nuke TNT. The shooter (protectShooter) and its team (protectTeam) are skipped; inside an entity's pop
+ * interval it gets knockback only.
  */
 final class FabricAirDefenseHost implements AirDefenseField.Host {
 
@@ -34,12 +39,16 @@ final class FabricAirDefenseHost implements AirDefenseField.Host {
     private final AirDefenseSettings.Params p;
     private final BlockPos target;
     private final Random rng = new Random();
+    private final Entity shooter;
+    private final UUID shooterId;
     private DamageSource source;
 
-    FabricAirDefenseHost(ServerWorld world, AirDefenseSettings.Params p, BlockPos target) {
+    FabricAirDefenseHost(ServerWorld world, AirDefenseSettings.Params p, BlockPos target, Entity shooter) {
         this.world = world;
         this.p = p;
         this.target = target;
+        this.shooter = shooter;
+        this.shooterId = shooter == null ? null : shooter.getUuid();
     }
 
     @Override
@@ -96,18 +105,25 @@ final class FabricAirDefenseHost implements AirDefenseField.Host {
         List<LivingEntity> near = world.getEntitiesByClass(LivingEntity.class, box, e -> e.isAlive() && !e.isSpectator());
         if (near.isEmpty()) return;
         Vec3d at = new Vec3d(x, y, z);
+        AbstractTeam team = p.protectTeam() && shooter != null ? shooter.getScoreboardTeam() : null;
         for (LivingEntity le : near) {
             if (!AirDefenseMath.hurts(p.hurt(), le.isGliding(), le.isOnGround(), le.isTouchingWater())) continue;
+            boolean isShooter = shooterId != null && shooterId.equals(le.getUuid());
+            AbstractTeam t = team == null ? null : le.getScoreboardTeam();
+            boolean sameTeam = team != null && t != null && team.getName().equals(t.getName());
+            if (AirDefenseMath.shielded(p.protectShooter(), p.protectTeam(), isShooter, sameTeam)) continue;
             double dist = Math.sqrt(le.squaredDistanceTo(x, y, z));
             if (dist > r) continue;
             Box b = le.getBoundingBox();
             double exposure = AirDefenseMath.exposure(b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ, x, y, z,
                     (ax, ay, az, tx, ty, tz) -> world.raycast(new RaycastContext(new Vec3d(ax, ay, az), at,
                             RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, le)).getType() == HitResult.Type.MISS);
-            float damage = AirDefenseMath.damage(p.power(), dist, exposure);
-            if (p.ignoreCooldown() && !TotemLockout.locked(le.getUuid())) le.timeUntilRegen = 0;
-            if (source == null) source = world.getDamageSources().explosion(null, null);
-            if (Entities.damage(le, world, source, damage)) field.hit(le.getName().getString());
+            float damage = AirDefenseMath.scaledDamage(p.power(), dist, exposure, p.damageScale());
+            if (damage > 0 && !field.spares(le.getUuid().toString())) {
+                if (p.ignoreCooldown() && !TotemLockout.locked(le.getUuid())) le.timeUntilRegen = 0;
+                if (source == null) source = world.getDamageSources().explosion(null, null);
+                if (Entities.damage(le, world, source, damage)) field.hit(le.getName().getString());
+            }
             double kb = AirDefenseMath.knockback(p.power(), dist, exposure, p.knockback());
             if (kb > 0) {
                 double dx = le.getX() - x, dy = le.getEyeY() - y, dz = le.getZ() - z;

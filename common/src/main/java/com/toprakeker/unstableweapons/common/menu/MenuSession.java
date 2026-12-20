@@ -1,5 +1,6 @@
 package com.toprakeker.unstableweapons.common.menu;
 
+import com.toprakeker.unstableweapons.common.airdefense.AirDefenseSettings;
 import com.toprakeker.unstableweapons.common.config.ArsenalSchemas;
 import com.toprakeker.unstableweapons.common.menu.MenuHost.GiveOrder;
 import com.toprakeker.unstableweapons.common.menu.MenuHost.PlayerRef;
@@ -75,6 +76,8 @@ public final class MenuSession {
     /** Sonic Resonator per-rod radius / pulses ({@code radius=N pulses=N}); null = server setting. */
     private Integer resRadius;
     private Integer resPulses;
+    /** Air Defense per-rod preset ({@code preset=heavy}); null = the server settings. */
+    private String adPreset;
     private final Map<String, String> victims = new LinkedHashMap<>();
     private Spot spot = Spot.HERE;
     private String system;
@@ -304,6 +307,7 @@ public final class MenuSession {
             witherShots = null;
             resRadius = null;
             resPulses = null;
+            adPreset = null;
             victims.clear();
             spot = Spot.HERE;
         }
@@ -389,6 +393,10 @@ public final class MenuSession {
             sum.wrap("Victims: " + (victims.isEmpty() ? "nobody yet" : String.join(", ", victims.values())), "white");
         }
         if (MenuWeapons.hasSpot(weapon)) sum.lore("Teleport to: " + spotName(spot), "white");
+        if (weapon.equals(AirDefenseSettings.WEAPON)) {
+            SettingsSchema.Preset pre = adPreset == null ? null : AirDefenseSettings.schema().preset(adPreset);
+            sum.lore("Damage: " + (pre == null ? "server settings" : "preset " + pre.label()), "white");
+        }
         p.show(4, sum);
         // amount
         for (int i = 0; i < AMOUNTS.length; i++) {
@@ -465,6 +473,21 @@ public final class MenuSession {
             p.set(24, s, c -> resPulses = null);
             p.set(25, Icon.of("minecraft:lime_concrete", "More pulses").color("green").lore("+1 pulse").lore("Shift-click: +5 pulses"),
                     c -> resPulses = clampInt(curP + (c.shift() ? 5 : 1), minP, maxP));
+        } else if (weapon.equals(AirDefenseSettings.WEAPON)) {
+            // per rod: one of the damage presets baked in (preset=<name>), or the live server settings
+            Icon srv = Icon.of("minecraft:comparator", "Server settings").color(adPreset == null ? "green" : "white")
+                    .glint(adPreset == null).wrap("The rod uses the Air Defense settings of the server when it fires.", "gray")
+                    .lore(adPreset == null ? "Selected" : "Click to pick", adPreset == null ? "green" : "yellow");
+            p.set(19, srv, c -> adPreset = null);
+            int slot = 21;
+            for (SettingsSchema.Preset pre : AirDefenseSettings.schema().presets()) {
+                boolean sel = pre.name().equals(adPreset);
+                Icon ic = Icon.of(pre.item(), "Preset: " + pre.label()).color(sel ? "green" : "gold").glint(sel)
+                        .wrap(MenuText.capital(pre.summary()) + ".", "gray")
+                        .lore(sel ? "Selected" : "Click to pick", sel ? "green" : "yellow");
+                p.set(slot, ic, c -> adPreset = pre.name());
+                slot += 2;
+            }
         } else if (MenuWeapons.needsVictims(weapon)) {
             Icon v = Icon.of("minecraft:player_head", "Choose victims").color("gold");
             if (!victims.isEmpty()) v.head(victims.keySet().iterator().next());
@@ -557,6 +580,7 @@ public final class MenuSession {
             if (resPulses != null) parts.add(ResonatorSettings.PULSES + "=" + resPulses);
             ov = parts.isEmpty() ? null : String.join(" ", parts);
         }
+        if (weapon != null && weapon.equals(AirDefenseSettings.WEAPON) && adPreset != null) ov = "preset=" + adPreset;
         return new GiveOrder(weapon, variant, amount, infinite, ov, vs, MenuWeapons.hasSpot(weapon == null ? "" : weapon) ? spot : null);
     }
 
@@ -679,12 +703,42 @@ public final class MenuSession {
                     .lore("Never drop below half a heart.").lore(host.immortals().size() + " player(s) now")
                     .lore("Click to pick players", "yellow"), c -> go(View.IMMORTAL));
         }
+        if (view == View.KEYS) presetButtons(p);
         pager(p, entries.size());
         p.set(49, Icon.of("minecraft:water_bucket", "Reset to default").color("red")
                 .lore("Puts every value on this page").lore("back to its default.").lore("Click to reset", "yellow"),
                 c -> reset(shown));
         closeButton(p, 53);
         return p;
+    }
+
+    /** Bottom row slots of the preset buttons of a system page (beside back / pager / reset / close). */
+    static final int[] PRESET_SLOTS = {46, 47, 51, 52};
+
+    /** Preset buttons of the open system (Air Defense: Light / Normal / Heavy): one click sets the whole group. */
+    private void presetButtons(Page p) {
+        Settings s = host.system(system);
+        if (s == null) return;
+        int i = 0;
+        for (SettingsSchema.Preset pre : s.schema().presets()) {
+            if (i == PRESET_SLOTS.length) break;
+            boolean active = s.schema().matches(pre, s);
+            Icon ic = Icon.of(pre.item(), "Preset: " + pre.label()).color(active ? "green" : "gold").glint(active)
+                    .wrap(MenuText.capital(pre.summary()) + ".", "gray");
+            List<String> keys = new ArrayList<>();
+            for (String k : pre.values().keySet()) keys.add(SettingLabels.of(system, s.schema().get(k)).name());
+            ic.wrap("Sets: " + String.join(", ", keys) + ".", "dark_gray");
+            ic.lore(active ? "Active now" : "Click to use it", active ? "green" : "yellow");
+            p.set(PRESET_SLOTS[i++], ic, c -> {
+                String err = s.applyPreset(pre.name());
+                if (err != null) {
+                    host.message(Result.fail(err));
+                    return;
+                }
+                host.saved(system, "preset " + pre.name());
+                host.message(Result.ok(SettingLabels.systemName(system) + ": preset " + pre.label() + " set"));
+            });
+        }
     }
 
     private void edit(Entry e, Click c) {

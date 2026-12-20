@@ -637,4 +637,64 @@ class MenuModelTest {
         assertEquals("main", s.page().id());
         assertNotNull(s.page().at(22));
     }
+
+    // ------------------------------------------------------------------ Air Defense (0.3.1)
+
+    @Test
+    void airDefensePageHasEveryKeyAndThePresetButtons() {
+        FakeHost h = new FakeHost(true, true);
+        MenuSession s = new MenuSession(h);
+        s.open(View.SYSTEMS);
+        click(s, "Air Defense");
+        Page p = s.page();
+        assertEquals("keys", p.id());
+        List<String> n = names(p);
+        Settings ad = h.system("airdefense");
+        for (com.toprakeker.unstableweapons.common.settings.SettingKey k : ad.schema().keys()) {
+            assertTrue(n.contains(SettingLabels.of("airdefense", k).name()), k.path() + " has a button: " + n);
+        }
+        assertTrue(ad.schema().keys().size() <= MenuSession.PER_PAGE, "one page");
+        assertEquals(46, p.find("Preset: Light"));
+        assertEquals(47, p.find("Preset: Normal"));
+        assertEquals(51, p.find("Preset: Heavy"));
+        assertTrue(p.buttons().get(47).icon().glint(), "Normal is active with the defaults");
+        click(s, "Preset: Heavy");
+        assertTrue(ad.getBool("ignoreCooldown"));
+        assertEquals(0.0, ad.getDouble("popInterval"));
+        assertEquals(List.of("airdefense:preset heavy"), h.saved);
+        assertTrue(s.page().buttons().get(51).icon().glint(), "Heavy active now");
+        assertFalse(s.page().buttons().get(47).icon().glint());
+        click(s, "Time between totem pops");                  // 0 -> 0.5 s
+        assertEquals(0.5, ad.getDouble("popInterval"), 1e-9);
+        assertFalse(s.page().buttons().get(51).icon().glint(), "a changed key: no preset active");
+        click(s, "Damage", Click.RIGHT);                       // 1.0 -> 0.95
+        assertEquals(0.95, ad.getDouble("damageScale"), 1e-9);
+        click(s, "Spare the shooter");
+        assertFalse(ad.getBool("protectShooter"));
+        click(s, "Reset to default");
+        assertTrue(ad.schema().matches(ad.schema().preset("normal"), ad));
+        assertTrue(ad.getBool("protectShooter"));
+    }
+
+    @Test
+    void airDefenseOrderPageBakesAPreset() {
+        FakeHost h = new FakeHost(true, true);
+        MenuSession s = new MenuSession(h);
+        s.open(View.WEAPONS);
+        click(s, "Air Defense");
+        Page p = s.page();
+        assertEquals("order", p.id());
+        assertEquals(19, p.find("Server settings"));
+        assertEquals(21, p.find("Preset: Light"));
+        assertEquals(23, p.find("Preset: Normal"));
+        assertEquals(25, p.find("Preset: Heavy"));
+        assertNull(s.currentOrder().overrides(), "server settings by default");
+        click(s, "Preset: Heavy");
+        assertEquals("preset=heavy", s.currentOrder().overrides());
+        click(s, "Server settings");
+        assertNull(s.currentOrder().overrides());
+        click(s, "Preset: Light");
+        click(s, "Give");
+        assertEquals("preset=light", h.given.get(0).overrides());
+    }
 }

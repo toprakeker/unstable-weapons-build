@@ -1,6 +1,7 @@
 package com.toprakeker.unstableweapons.common.airdefense;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -18,6 +19,11 @@ import java.util.Random;
  * <p>The blast point is the planned one (vanilla TNT physics from the launch velocity), not the TNT entity's
  * position: Paper ticks at most {@code max-tnt-per-tick} TNT per tick, so its entities can lag behind, while the
  * cloud must stay where it was aimed. On Fabric the TNT does not collide (no-clip) and is exactly there anyway.
+ *
+ * <p>Pop limiter (0.3.1): a totem popped by an Air Defense blast starts the entity's {@code popInterval}; until it
+ * is over no fountain damages that entity ({@link #spares}; knockback still applies). {@code maxPopsPerTarget} caps
+ * the pops of one fountain per entity. The clock is the fountains' own tick count; it is reset when the last
+ * fountain is done, so a later fountain never inherits an old interval.
  */
 public final class AirDefenseField {
 
@@ -50,6 +56,9 @@ public final class AirDefenseField {
     private static final List<AirDefenseField> RUNNING = new ArrayList<>();
     private static AirDefenseField blasting;
     private static int ids;
+    /** Ticks while any fountain runs, and the tick of the last Air Defense totem pop per entity (uuid). */
+    private static long clock;
+    private static final Map<String, Long> LAST_POP = new HashMap<>();
 
     private final int id;
     private final Host host;
@@ -63,6 +72,8 @@ public final class AirDefenseField {
     private double acc;
     private int launched, exploded, lost, skipped, hits, pops, peakAlive;
     private final Map<String, int[]> perEntity = new LinkedHashMap<>();
+    private final Map<String, Integer> popsOf = new HashMap<>();
+    private int spared;
     private double msSum, msMax, ownNs;
     private int msTicks;
 
@@ -165,6 +176,7 @@ public final class AirDefenseField {
      */
     public static void tickAll(double serverTickMs) {
         if (RUNNING.isEmpty()) return;
+        clock++;
         int alive = aliveAll();
         for (Iterator<AirDefenseField> it = RUNNING.iterator(); it.hasNext(); ) {
             AirDefenseField f = it.next();
@@ -190,6 +202,7 @@ public final class AirDefenseField {
                 f.host.done(f, f.summary());
             }
         }
+        if (RUNNING.isEmpty()) LAST_POP.clear();
     }
 
     /** Stops every fountain: TNT in flight is removed, no blasts, no summary. */
@@ -197,6 +210,7 @@ public final class AirDefenseField {
         int n = RUNNING.size();
         for (AirDefenseField f : RUNNING) f.discardAll();
         RUNNING.clear();
+        LAST_POP.clear();
         return n;
     }
 
@@ -278,12 +292,56 @@ public final class AirDefenseField {
         if (perEntity.size() < 32 || perEntity.containsKey(name)) perEntity.computeIfAbsent(name, k -> new int[2])[0]++;
     }
 
-    /** Platform totem hook: a totem popped; counted for the fountain whose blast is running. */
+    /** Platform totem hook without an id (no pop limit for it). */
     public static void onTotemPop(String name) {
+        onTotemPop(null, name);
+    }
+
+    /**
+     * Platform totem hook: a totem popped; counted for the fountain whose blast is running, and it starts the
+     * entity's pop interval.
+     */
+    public static void onTotemPop(String uuid, String name) {
         AirDefenseField f = blasting;
         if (f == null) return;
         f.pops++;
         if (f.perEntity.size() < 32 || f.perEntity.containsKey(name)) f.perEntity.computeIfAbsent(name, k -> new int[2])[1]++;
+        if (uuid != null) {
+            LAST_POP.put(uuid, clock);
+            f.popsOf.merge(uuid, 1, Integer::sum);
+        }
+    }
+
+    /**
+     * Must this fountain leave the entity unharmed now? True inside its pop interval (a totem popped by any
+     * fountain less than {@code popInterval} ago) or once this fountain popped {@code maxPopsPerTarget} totems on it.
+     * Counted as spared.
+     */
+    public boolean spares(String uuid) {
+        if (uuid == null) return false;
+        boolean s = false;
+        if (p.popIntervalTicks() > 0) {
+            Long t = LAST_POP.get(uuid);
+            s = t != null && clock - t < p.popIntervalTicks();
+        }
+        if (!s && p.maxPops() > 0) s = popsOf.getOrDefault(uuid, 0) >= p.maxPops();
+        if (s) spared++;
+        return s;
+    }
+
+    /** Totems this fountain popped on one entity. */
+    public int popsOf(String uuid) {
+        return popsOf.getOrDefault(uuid, 0);
+    }
+
+    /** Blast-entity pairs left unharmed by the pop limiter. */
+    public int spared() {
+        return spared;
+    }
+
+    /** The fountains' tick clock (tests). */
+    static long clock() {
+        return clock;
     }
 
     /** The fountain whose blast is running (null outside blasts). */
@@ -305,9 +363,9 @@ public final class AirDefenseField {
         double avg = msTicks == 0 ? 0 : msSum / msTicks;
         return String.format(Locale.ROOT,
                 "#%d %s/%s: %d TNT, %d blasts, %.0f/s for %.1f s, radius %.0f, height %.0f-%.0f, peak %d in flight, %d skipped (maxAlive %d), %d lost"
-                        + " | hits %d, totem pops %d%s | own %.2f ms/tick, server mspt avg %.2f max %.2f",
+                        + " | hits %d, totem pops %d%s, spared %d | own %.2f ms/tick, server mspt avg %.2f max %.2f",
                 id, p.direct() ? "direct" : "tnt", p.grid() ? "grid" : "free", launched, exploded, p.rate(),
                 p.durationTicks() / 20.0, p.radius(), p.minAlt(), p.maxAlt(), peakAlive, skipped, p.maxAlive(), lost,
-                hits, pops, who.isEmpty() ? "" : " [" + who + "]", ownNs / 1e6 / Math.max(1, age), avg, msMax);
+                hits, pops, who.isEmpty() ? "" : " [" + who + "]", spared, ownNs / 1e6 / Math.max(1, age), avg, msMax);
     }
 }

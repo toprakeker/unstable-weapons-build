@@ -40,7 +40,7 @@ public final class AirDefenses implements Listener {
 
     static int start(FireRequest req, AirDefenseSettings.Params p) {
         var pt = req.point();
-        PaperAirDefenseHost host = new PaperAirDefenseHost(req.world(), p, req.x(), req.y(), req.z());
+        PaperAirDefenseHost host = new PaperAirDefenseHost(req.world(), p, req.x(), req.y(), req.z(), req.shooter());
         AirDefenseField f = AirDefenseField.start(host, p, pt.getX(), pt.getY(), pt.getZ(), RNG);
         req.world().playSound(new Location(req.world(), f.launchX(), f.launchY(), f.launchZ()), Sound.ENTITY_GENERIC_EXPLODE,
                 SoundCategory.BLOCKS, 4.0f, 0.6f);
@@ -70,7 +70,7 @@ public final class AirDefenses implements Listener {
     /** Totem pops during one of our blasts count for its fountain. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onTotem(EntityResurrectEvent e) {
-        if (AirDefenseField.blasting() != null) AirDefenseField.onTotemPop(e.getEntity().getName());
+        if (AirDefenseField.blasting() != null) AirDefenseField.onTotemPop(e.getEntity().getUniqueId().toString(), e.getEntity().getName());
     }
 
     private static void tick() {

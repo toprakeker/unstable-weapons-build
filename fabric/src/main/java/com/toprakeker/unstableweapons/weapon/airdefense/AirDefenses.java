@@ -46,7 +46,7 @@ public final class AirDefenses {
 
     static int start(FireRequest req, AirDefenseSettings.Params p) {
         var pt = req.point();
-        FabricAirDefenseHost host = new FabricAirDefenseHost(req.world(), p, req.block());
+        FabricAirDefenseHost host = new FabricAirDefenseHost(req.world(), p, req.block(), req.shooter());
         AirDefenseField f = AirDefenseField.start(host, p, pt.x, pt.y, pt.z, RNG);
         req.world().playSound(null, f.launchX(), f.launchY(), f.launchZ(), SoundEvents.ENTITY_GENERIC_EXPLODE.value(),
                 SoundCategory.BLOCKS, 4.0f, 0.6f);

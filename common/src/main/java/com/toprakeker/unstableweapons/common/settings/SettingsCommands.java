@@ -51,6 +51,28 @@ public final class SettingsCommands {
             fb.ok(c.getSource(), schema.id() + " settings reset to defaults");
             return 1;
         }));
+        if (!schema.presets().isEmpty()) {
+            LiteralArgumentBuilder<S> pre = LiteralArgumentBuilder.<S>literal("preset").executes(c -> {
+                Settings s = settings.apply(c);
+                for (SettingsSchema.Preset p : schema.presets()) {
+                    fb.info(c.getSource(), p.name() + (schema.matches(p, s) ? " (active)" : "") + ": " + p.summary());
+                }
+                return 1;
+            });
+            for (SettingsSchema.Preset p : schema.presets()) {
+                pre.then(LiteralArgumentBuilder.<S>literal(p.name()).executes(c -> {
+                    String err = settings.apply(c).applyPreset(p.name());
+                    if (err != null) {
+                        fb.fail(c.getSource(), err);
+                        return 0;
+                    }
+                    onChange.accept(c);
+                    fb.ok(c.getSource(), schema.id() + " preset " + p.name() + " set: " + p.summary());
+                    return 1;
+                }));
+            }
+            parent.then(pre);
+        }
         for (Node child : root.children.values()) parent.then(build(child, settings, fb, onChange));
     }
 

@@ -102,8 +102,7 @@ public final class AirDefenseMath {
     /**
      * Who a blast hurts. {@code airborne}: gliding, or off the ground and not in water (standing players, also the
      * shooter at the launch point, are safe); {@code gliding}: elytra flyers only; {@code all}; {@code none}.
-     * Nobody is protected by ownership or team: like nukes and the Sonic Resonator, the shooter and its teammates
-     * are hit when the rule says so.
+     * Ownership and teams are {@link #shielded}.
      */
     public static boolean hurts(String hurt, boolean gliding, boolean onGround, boolean inWater) {
         return switch (hurt) {
@@ -112,6 +111,19 @@ public final class AirDefenseMath {
             case "gliding" -> gliding;
             default -> gliding || (!onGround && !inWater);
         };
+    }
+
+    /**
+     * Spared whatever the hurt rule says: the shooter ({@code protectShooter}) and, with {@code protectTeam}, every
+     * other member of the shooter's scoreboard team.
+     */
+    public static boolean shielded(boolean protectShooter, boolean protectTeam, boolean isShooter, boolean sameTeam) {
+        return (protectShooter && isShooter) || (protectTeam && sameTeam && !isShooter);
+    }
+
+    /** Blast damage with the damageScale setting on top of the vanilla number. */
+    public static float scaledDamage(float power, double dist, double exposure, double scale) {
+        return (float) (damage(power, dist, exposure) * Math.max(0, scale));
     }
 
     /** Reach of a blast (vanilla: twice the power). */

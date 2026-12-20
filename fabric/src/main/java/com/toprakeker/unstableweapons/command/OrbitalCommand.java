@@ -294,6 +294,12 @@ public final class OrbitalCommand {
             int eq = pair.indexOf('=');
             if (eq <= 0) return "Expected key=value, got '" + pair + "'";
             String key = pair.substring(0, eq), value = pair.substring(eq + 1);
+            if (key.equalsIgnoreCase("preset") && !schema.presets().isEmpty()) { // preset=heavy: the group, single keys win
+                SettingsSchema.Preset pre = schema.preset(value);
+                if (pre == null) return "Unknown " + schema.id() + " preset '" + value + "'";
+                out.put("preset", pre.name());
+                continue;
+            }
             SettingKey k = schema.get(key);
             if (k == null) k = schema.keys().stream().filter(c -> c.path().equalsIgnoreCase(key)).findFirst().orElse(null);
             if (k == null) return "Unknown " + schema.id() + " setting '" + key + "'";

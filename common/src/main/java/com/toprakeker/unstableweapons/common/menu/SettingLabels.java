@@ -16,7 +16,8 @@ public final class SettingLabels {
 
     /** How a number is shown. TICKS are shown as ticks + seconds. */
     public enum Unit {
-        NONE(""), TICKS("ticks"), SECONDS("s"), BLOCKS("blocks"), HP("HP"), MS("ms"), TIMES("x"), TNT("TNT");
+        NONE(""), TICKS("ticks"), SECONDS("s"), BLOCKS("blocks"), HP("HP"), MS("ms"), TIMES("x"), TNT("TNT"),
+        DEGREES("degrees"), BLOCKS_PER_TICK("blocks/tick"), PER_SECOND("per second");
 
         public final String suffix;
 
@@ -30,6 +31,8 @@ public final class SettingLabels {
     }
 
     private static final Map<String, Label> LABELS = new HashMap<>();
+    /** Read-only view for the tests ("scope:path" -> label). */
+    public static final Map<String, Label> LABELS_FOR_TESTS = java.util.Collections.unmodifiableMap(LABELS);
 
     private static void put(String scope, String path, String name, Unit unit, double step, String hint) {
         LABELS.put(scope + ":" + path, new Label(name, unit, step, hint));
@@ -139,20 +142,26 @@ public final class SettingLabels {
         put(ad, "minAlt", "Lowest blasts", Unit.BLOCKS, 1, "Above the launch point.");
         put(ad, "maxAlt", "Cloud height", Unit.BLOCKS, 5, "Highest blasts above the launch point.");
         put(ad, "radius", "Cloud radius", Unit.BLOCKS, 5, "The cloud is twice as wide (radius 50 = ~100 blocks).");
-        put(ad, "cone", "Launch cone", Unit.NONE, 5, "Degrees from straight up.");
-        put(ad, "speedMin", "Slowest launch speed", Unit.NONE, 0.1, "Blocks per tick.");
-        put(ad, "speedMax", "Fastest launch speed", Unit.NONE, 0.1, "Blocks per tick.");
+        put(ad, "cone", "Launch cone", Unit.DEGREES, 5, "From straight up.");
+        put(ad, "speedMin", "Slowest launch speed", Unit.BLOCKS_PER_TICK, 0.1, null);
+        put(ad, "speedMax", "Fastest launch speed", Unit.BLOCKS_PER_TICK, 0.1, null);
         put(ad, "fuseMin", "Shortest flight", Unit.TICKS, 1, null);
         put(ad, "fuseMax", "Longest flight", Unit.TICKS, 5, null);
-        put(ad, "rate", "TNT per second", Unit.NONE, 100, null);
+        put(ad, "rate", "TNT launch rate", Unit.PER_SECOND, 100, "Cloud density; mostly a visual setting.");
         put(ad, "duration", "Fountain time", Unit.SECONDS, 1, null);
-        put(ad, "power", "Explosion power", Unit.NONE, 0.5, "TNT is 4. Blocks never break.");
-        put(ad, "hurt", "Who is hurt", Unit.NONE, 0, "Airborne: everyone off the ground (you too). Standing players are safe.");
-        put(ad, "ignoreCooldown", "Skip hurt cooldown", Unit.NONE, 0, "Still at most one totem every 0.5 s.");
-        put(ad, "knockback", "Knockback", Unit.TIMES, 0.25, null);
+        put(ad, "power", "Explosion power", Unit.NONE, 0.5, "TNT is 4; reach is twice the power. Blocks never break.");
+        put(ad, "damageScale", "Damage", Unit.TIMES, 0.05, "1 = vanilla TNT damage. Presets set it.");
+        put(ad, "hurt", "Who is hurt", Unit.NONE, 0, "Airborne: everyone off the ground. Standing players are safe.");
+        put(ad, "protectShooter", "Spare the shooter", Unit.NONE, 0, "On: the one who fired it is never hurt.");
+        put(ad, "protectTeam", "Spare the shooter's team", Unit.NONE, 0, "On: scoreboard teammates of the shooter are never hurt.");
+        put(ad, "popInterval", "Time between totem pops", Unit.SECONDS, 0.5,
+                "After a totem pops, Air Defense leaves that target alone this long. 0 = no limit.");
+        put(ad, "maxPopsPerTarget", "Most totems per target", Unit.NONE, 1, "Per fountain and target. 0 = no limit.");
+        put(ad, "ignoreCooldown", "Skip hurt cooldown", Unit.NONE, 0, "Off: vanilla 0.5 s hurt cooldown. On: every blast hits (Heavy).");
+        put(ad, "knockback", "Knockback", Unit.TIMES, 0.1, null);
         put(ad, "soundEvery", "Explosion sound every", Unit.NONE, 1, "Blasts per sound, 0 = silent.");
-        put(ad, "particle", "Explosion particle");
-        put(ad, "smoke", "Smoke per blast", Unit.NONE, 1, null);
+        put(ad, "particle", "Explosion particle", Unit.NONE, 0, "Large or small: small is lighter for the clients.");
+        put(ad, "smoke", "Smoke per blast", Unit.NONE, 1, "Particles; 0 = no smoke (lighter).");
         put(ad, "maxAlive", "Most TNT in flight", Unit.TNT, 500, "All fountains together; over it TNT is skipped.");
         put(ad, "delay", "Air Defense delay", Unit.TICKS);
 
