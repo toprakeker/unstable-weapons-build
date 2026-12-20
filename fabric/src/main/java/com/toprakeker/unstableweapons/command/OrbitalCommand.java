@@ -103,6 +103,7 @@ public final class OrbitalCommand {
         root.then(settings());
         WeaponCommands.register(root); // magazine, debug fire, wolf summon/kill, thorns, nullTotem
         com.toprakeker.unstableweapons.weapon.resonator.ResonatorCommands.register(root); // resonator stop, debug army
+        com.toprakeker.unstableweapons.weapon.airdefense.AirDefenseCommands.register(root); // airdefense stop|stats, debug flyers
         root.then(wither());
         root.then(CommandManager.literal("reload").requires(OrbitalCommand::admin).executes(c -> {
             mod().configFile().load();

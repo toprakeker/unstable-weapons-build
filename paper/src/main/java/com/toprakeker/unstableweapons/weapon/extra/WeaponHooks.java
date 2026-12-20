@@ -24,10 +24,12 @@ public final class WeaponHooks {
         weapons.register(new StasisTotemWeapon());
         weapons.register(new MagazineWeapon());
         weapons.register(new com.toprakeker.unstableweapons.weapon.resonator.ResonatorWeapon());
+        weapons.register(new com.toprakeker.unstableweapons.weapon.airdefense.AirDefenseWeapon());
     }
 
     public static void init(JavaPlugin plugin) {
         com.toprakeker.unstableweapons.weapon.resonator.Resonators.init(plugin); // Sonic Resonator strikes
+        com.toprakeker.unstableweapons.weapon.airdefense.AirDefenses.init(plugin); // Air Defense fountains
         Bukkit.getPluginManager().registerEvents(new HookMemory(), plugin);
         Bukkit.getPluginManager().registerEvents(new TotemEvents(), plugin);
         Bukkit.getPluginManager().registerEvents(new BarrelStasis(), plugin);
@@ -47,6 +49,7 @@ public final class WeaponHooks {
 
     public static void shutdown() {
         com.toprakeker.unstableweapons.weapon.resonator.Resonators.stopAll();
+        com.toprakeker.unstableweapons.weapon.airdefense.AirDefenses.stopAll();
         ThornsMachines.stopAll();
         Magazines.kill(null);
     }

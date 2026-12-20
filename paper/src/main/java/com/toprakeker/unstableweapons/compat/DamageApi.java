@@ -13,6 +13,9 @@ public interface DamageApi {
     /** minecraft:sonic_boom damage (ignores armour), blamed on the shooter when it is not null. */
     void sonicBoom(LivingEntity target, double amount, Entity shooter);
 
+    /** minecraft:explosion damage without an attacker (Air Defense blasts). */
+    void explosion(LivingEntity target, double amount);
+
     /** Damage that ignores invulnerability (void, /kill). */
     boolean bypassesInvulnerability(EntityDamageEvent event);
 }

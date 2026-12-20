@@ -31,6 +31,11 @@ public final class DamageApiImpl implements DamageApi {
     }
 
     @Override
+    public void explosion(LivingEntity target, double amount) {
+        target.damage(amount, DamageSource.builder(DamageType.EXPLOSION).build());
+    }
+
+    @Override
     public boolean bypassesInvulnerability(EntityDamageEvent event) {
         DamageType type = event.getDamageSource().getDamageType();
         if (TAGS) return DamageTypeTags.BYPASSES_INVULNERABILITY.isTagged(type);

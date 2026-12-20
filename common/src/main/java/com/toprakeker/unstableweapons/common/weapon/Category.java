@@ -13,7 +13,7 @@ public enum Category {
     TOOL("tool", "tools", "Tools");
 
     /** Weapon ids in picker order. */
-    public static final List<String> WEAPONS = List.of("nuke", "stab", "wither", "wolf", "railgun", "boss", "resonator");
+    public static final List<String> WEAPONS = List.of("nuke", "stab", "wither", "wolf", "railgun", "boss", "resonator", "airdefense");
     /** Tool ids in picker order. */
     public static final List<String> TOOLS = List.of("mafia", "thorns", "stasis", "stasistotem", "nulltotem", "magazine");
     /** Settings systems used only by tools (stasis also backs the stasis totem); every other system is a weapon's. */

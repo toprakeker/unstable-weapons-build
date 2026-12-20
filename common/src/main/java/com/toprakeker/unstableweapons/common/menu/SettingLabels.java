@@ -132,6 +132,30 @@ public final class SettingLabels {
         put(rs, "soundVolume", "Sound volume", Unit.TIMES, 0.25, null);
         put(rs, "delay", "Resonator delay", Unit.TICKS);
 
+        String ad = "airdefense";
+        put(ad, "mode", "TNT or explosions only", Unit.NONE, 0, "Direct: no TNT entities, only the blasts (lighter).");
+        put(ad, "aim", "Aim", Unit.NONE, 0, "Grid: each TNT aims at its own spot of the cloud. Free: random throws.");
+        put(ad, "launchHeight", "Launch height", Unit.BLOCKS, 1, "Above the target block.");
+        put(ad, "minAlt", "Lowest blasts", Unit.BLOCKS, 1, "Above the launch point.");
+        put(ad, "maxAlt", "Cloud height", Unit.BLOCKS, 5, "Highest blasts above the launch point.");
+        put(ad, "radius", "Cloud radius", Unit.BLOCKS, 5, "The cloud is twice as wide (radius 50 = ~100 blocks).");
+        put(ad, "cone", "Launch cone", Unit.NONE, 5, "Degrees from straight up.");
+        put(ad, "speedMin", "Slowest launch speed", Unit.NONE, 0.1, "Blocks per tick.");
+        put(ad, "speedMax", "Fastest launch speed", Unit.NONE, 0.1, "Blocks per tick.");
+        put(ad, "fuseMin", "Shortest flight", Unit.TICKS, 1, null);
+        put(ad, "fuseMax", "Longest flight", Unit.TICKS, 5, null);
+        put(ad, "rate", "TNT per second", Unit.NONE, 100, null);
+        put(ad, "duration", "Fountain time", Unit.SECONDS, 1, null);
+        put(ad, "power", "Explosion power", Unit.NONE, 0.5, "TNT is 4. Blocks never break.");
+        put(ad, "hurt", "Who is hurt", Unit.NONE, 0, "Airborne: everyone off the ground (you too). Standing players are safe.");
+        put(ad, "ignoreCooldown", "Skip hurt cooldown", Unit.NONE, 0, "Still at most one totem every 0.5 s.");
+        put(ad, "knockback", "Knockback", Unit.TIMES, 0.25, null);
+        put(ad, "soundEvery", "Explosion sound every", Unit.NONE, 1, "Blasts per sound, 0 = silent.");
+        put(ad, "particle", "Explosion particle");
+        put(ad, "smoke", "Smoke per blast", Unit.NONE, 1, null);
+        put(ad, "maxAlive", "Most TNT in flight", Unit.TNT, 500, "All fountains together; over it TNT is skipped.");
+        put(ad, "delay", "Air Defense delay", Unit.TICKS);
+
         put("thorns", "delay", "First hit after", Unit.TICKS);
         put("thorns", "interval", "Time between hits", Unit.TICKS, 5, null);
         put("thorns", "damage.min", "Smallest hit", Unit.HP, 0.1, null);
@@ -190,6 +214,7 @@ public final class SettingLabels {
             case "withercannon" -> "Wither Cannon";
             case "boss" -> "Boss Cannon";
             case "resonator" -> "Sonic Resonator";
+            case "airdefense" -> "Air Defense";
             case "thorns" -> "Thorns Machine";
             case "nullTotem" -> "Totem of Null";
             case "mafia" -> "Mafia Rod";
@@ -208,6 +233,7 @@ public final class SettingLabels {
             case "withercannon" -> "minecraft:wither_skeleton_skull";
             case "boss" -> "minecraft:warden_spawn_egg";
             case "resonator" -> "minecraft:sculk_shrieker";
+            case "airdefense" -> "minecraft:firework_rocket";
             case "thorns" -> "minecraft:cactus";
             case "nullTotem" -> "minecraft:totem_of_undying";
             case "mafia" -> "minecraft:lead";

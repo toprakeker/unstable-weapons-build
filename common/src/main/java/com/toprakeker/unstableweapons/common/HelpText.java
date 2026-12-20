@@ -69,6 +69,7 @@ public final class HelpText {
             case "wither" -> "wither scatter";
             case "boss" -> "boss warden";
             case "resonator" -> "resonator 1 pulses=4";
+            case "airdefense" -> "airdefense 1 rate=500";
             case "stasis" -> "stasis ~ ~ ~";
             case "stasistotem" -> "stasisTotem ~ ~ ~";
             case "thorns" -> "thorns <victim>";

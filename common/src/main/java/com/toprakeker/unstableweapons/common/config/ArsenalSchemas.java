@@ -114,6 +114,8 @@ public final class ArsenalSchemas {
         com.toprakeker.unstableweapons.common.pattern.OscPatternSettings.register();
         // Sonic Resonator (before WeaponSystems, which adds the durability key to every system)
         com.toprakeker.unstableweapons.common.resonator.ResonatorSettings.register();
+        // Air Defense flak fountain (also before WeaponSystems)
+        com.toprakeker.unstableweapons.common.airdefense.AirDefenseSettings.register();
         // weapons agent: boss, thorns, nullTotem, mafia, magazine + extra keys (keep last: it fills in durability)
         com.toprakeker.unstableweapons.common.weapon.WeaponSystems.register();
     }

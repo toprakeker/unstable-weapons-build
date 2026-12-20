@@ -44,6 +44,7 @@ public final class MenuWeapons {
             case "railgun" -> "Railgun";
             case "boss" -> "Boss Cannon";
             case "resonator" -> "Sonic Resonator";
+            case "airdefense" -> "Air Defense";
             case "mafia" -> "Mafia Rod";
             case "thorns" -> "Thorns Machine";
             case "stasis" -> "Stasis Rod";
@@ -63,6 +64,7 @@ public final class MenuWeapons {
             case "railgun" -> "minecraft:crossbow";
             case "boss" -> "minecraft:warden_spawn_egg";
             case "resonator" -> "minecraft:sculk_shrieker";
+            case "airdefense" -> "minecraft:firework_rocket";
             case "mafia" -> "minecraft:lead";
             case "thorns" -> "minecraft:cactus";
             case "stasis" -> "minecraft:ender_pearl";
@@ -82,6 +84,7 @@ public final class MenuWeapons {
             case "railgun" -> "A crossbow that fires a burst of fast arrows.";
             case "boss" -> "Spawns bosses at the target.";
             case "resonator" -> "Hits everyone under the ring, including you; above the ring you are safe. Ignores armor, 1 totem per pulse.";
+            case "airdefense" -> "A flak fountain: a cloud of exploding TNT in the sky hits flyers; no block damage.";
             case "mafia" -> "Hook a player, reel: they fall into the void.";
             case "thorns" -> "Hurts the chosen players from anywhere.";
             case "stasis" -> "Teleports you to a saved spot.";

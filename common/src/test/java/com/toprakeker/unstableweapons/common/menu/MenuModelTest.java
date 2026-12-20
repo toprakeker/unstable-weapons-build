@@ -313,13 +313,14 @@ class MenuModelTest {
 
     @Test
     void everyIdHasACategoryAndTheListsAreToprakS() {
-        assertEquals(List.of("nuke", "stab", "wither", "wolf", "railgun", "boss", "resonator"), Category.WEAPONS);
+        assertEquals(List.of("nuke", "stab", "wither", "wolf", "railgun", "boss", "resonator", "airdefense"), Category.WEAPONS);
         assertEquals(List.of("mafia", "thorns", "stasis", "stasistotem", "nulltotem", "magazine"), Category.TOOLS);
         // every registered weapon id: the built-ins, the weapons agent's ids, the resonator
         List<String> registered = new ArrayList<>(List.of(BuiltinWeapons.NUKE.id(), BuiltinWeapons.STAB.id(), BuiltinWeapons.WOLF.id(),
                 BuiltinWeapons.STASIS.id(), BuiltinWeapons.RAILGUN.id(), BuiltinWeapons.WITHER.id(), WeaponKeys.BOSS, WeaponKeys.MAFIA,
                 WeaponKeys.THORNS, WeaponKeys.NULL_TOTEM, WeaponKeys.STASIS_TOTEM, WeaponKeys.MAGAZINE,
-                com.toprakeker.unstableweapons.common.resonator.ResonatorSettings.WEAPON));
+                com.toprakeker.unstableweapons.common.resonator.ResonatorSettings.WEAPON,
+                com.toprakeker.unstableweapons.common.airdefense.AirDefenseSettings.WEAPON));
         for (String id : registered) assertTrue(Category.known(id), id + " has no category");
         assertEquals(new HashSet<>(registered), new HashSet<>(MenuWeapons.ORDER), "menu order = the registered ids");
         for (String id : Category.WEAPONS) assertEquals(Category.WEAPON, Category.of(id), id);

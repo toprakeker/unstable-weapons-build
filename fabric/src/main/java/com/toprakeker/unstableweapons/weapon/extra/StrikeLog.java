@@ -55,7 +55,7 @@ public final class StrikeLog {
             case "nuke" -> WATCHES.add(new Watch(req.world(), ArsenalIds.NUKE_TAG, id, variant, x, y, z, count(r, "TNT"), now));
             case "stab" -> WATCHES.add(new Watch(req.world(), ArsenalIds.STAB_TAG, id, variant, x, y, z, count(r, "TNT"), now));
             case "wither" -> WATCHES.add(new Watch(req.world(), ArsenalIds.WITHER_SKULL_TAG, id, variant, x, y, z, r.message(), now));
-            case WeaponKeys.THORNS, WeaponKeys.MAGAZINE, "resonator" -> { } // their runners log when they end
+            case WeaponKeys.THORNS, WeaponKeys.MAGAZINE, "resonator", "airdefense" -> { } // their runners log when they end
             default -> WeaponSupport.done(id, variant, x, y, z, r.message());
         }
     }

@@ -25,11 +25,13 @@ public final class WeaponHooks {
         weapons.register(new StasisTotemWeapon());
         weapons.register(new MagazineWeapon());
         weapons.register(new com.toprakeker.unstableweapons.weapon.resonator.ResonatorWeapon());
+        weapons.register(new com.toprakeker.unstableweapons.weapon.airdefense.AirDefenseWeapon());
     }
 
     /** Must run before RodHandler registers its UseItemCallback (the hook memory has to see the reel first). */
     public static void init() {
         com.toprakeker.unstableweapons.weapon.resonator.Resonators.init(); // Sonic Resonator strikes
+        com.toprakeker.unstableweapons.weapon.airdefense.AirDefenses.init(); // Air Defense fountains
         Events.useItem((sp, world, hand) -> HookMemory.onUse(sp, hand));
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             ThornsMachines.tick(server);
